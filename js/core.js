@@ -121,6 +121,19 @@ function loadAudioMap() {
     .catch(() => { AUDIO_MAP = {}; return AUDIO_MAP; });
   return AUDIO_LOADING;
 }
+/* 整句自然语音包：构建期用开源 Piper 本地合成（zh_CN-huayan，MIT，无外部 API），
+   覆盖常见整句（夸奖 / 导航 / UI 提示）。运行期优先用此包，避免逐字拼读的机械感。 */
+let SENTENCE_MAP = null;
+let SENTENCE_LOADING = null;
+function loadSentenceMap() {
+  if (SENTENCE_MAP) return Promise.resolve(SENTENCE_MAP);
+  if (SENTENCE_LOADING) return SENTENCE_LOADING;
+  SENTENCE_LOADING = fetch('audio/sentences/sentences.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : ({}))
+    .then(m => { SENTENCE_MAP = m || {}; return SENTENCE_MAP; })
+    .catch(() => { SENTENCE_MAP = {}; return SENTENCE_MAP; });
+  return SENTENCE_LOADING;
+}
 /* 把整包语音 audio.zip 解压进内存（Map）与 Cache Storage，规避 Cloudflare Pages
    直接上传的 ~1000 文件上限。boot 时触发一次 ensureAudioReady()，之后播放优先用
    解压后的本地 Blob（同步赋值 src，保持在用户手势内，声音不丢）。
@@ -250,13 +263,44 @@ function playPkg(key) {
   });
 }
 
+/* 播放整句自然语音包（Piper 开源合成，audio/sentences/*.mp3）；返回 Promise。 */
+function playSentence(text) {
+  return new Promise(resolve => {
+    const file = SENTENCE_MAP && SENTENCE_MAP[text];
+    if (!file) { resolve(false); return; }
+    const rel = 'audio/sentences/' + file;
+    const a = new Audio();
+    let url = null;
+    const done = (ok) => { if (url) { try { URL.revokeObjectURL(url); } catch (e) {} } resolve(ok); };
+    if (_audioBlobs && _audioBlobs.has(rel)) {
+      url = URL.createObjectURL(_audioBlobs.get(rel));
+      a.onended = () => done(true); a.onerror = () => done(false); a.src = url;
+    } else {
+      a.onended = () => done(true); a.onerror = () => done(false); a.src = rel;
+    }
+    const p = a.play();
+    if (p && p.catch) p.catch(() => done(false));
+  });
+}
+
 function speak(text, rate = 0.75) {
   if (App.state.settings.voice_on === '0') return;
   text = String(text == null ? '' : text).trim();
   if (!text) return;
-  // 整句/整词命中音频包：直接播（云夏童声）
+  // ① 整句命中 Piper 自然语音包（开源、无外部 API）→ 自然流畅整句朗读
+  if (SENTENCE_MAP && SENTENCE_MAP[text]) { playSentence(text); return; }
+  if (!SENTENCE_MAP) {
+    loadSentenceMap().then(() => { if (SENTENCE_MAP[text]) playSentence(text); else speakDecompose(text); });
+    return;
+  }
+  // ② 整词/单字命中云夏离线包 → 直接播
   if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
-  // 否则拆单字逐个播：保证全程同一种云夏儿童音，不出现系统机器音 / 多种音色
+  // ③ 拆单字逐个播：保证全程只用云夏儿童音，不出现系统机器音 / 多种音色
+  speakDecompose(text);
+}
+
+/* 拆单字逐个播（云夏离线包），用于未命中整句/整词时的兜底 */
+function speakDecompose(text) {
   const chars = Array.from(text).filter(c => /\S/.test(c));
   let i = 0;
   const next = () => {
