@@ -131,6 +131,7 @@ async function enterApp(account) {
 (async function boot() {
   mountIcons();                       // 注入卡通简笔画图标
   loadAudioMap();                    // 预加载离线音频清单，确保首个发音同步、不被自动播放策略拦截
+  detectAudioMode().then(() => { if (AUDIO_MODE === 'zip') ensureAudioReady(); }); // 探测部署形态，zip 形态后台解压
   bindGlobal();
   if (window.Cloud) { try { await Cloud.init(); } catch (e) {} }  // 初始化云端（未配置则自动降级）
   const acc = await Account.init();  // 读取账号信息（不再自动进入，需先登录再使用）

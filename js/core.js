@@ -121,19 +121,102 @@ function loadAudioMap() {
     .catch(() => { AUDIO_MAP = {}; return AUDIO_MAP; });
   return AUDIO_LOADING;
 }
-/* 命中离线包则播放并返回 true；若播放被拦截（自动播放策略）或音频缺失，
-   触发 onFail 退回系统童声 TTS。找不到音频直接返回 false。 */
+/* 把整包语音 audio.zip 解压进内存（Map）与 Cache Storage，规避 Cloudflare Pages
+   直接上传的 ~1000 文件上限。boot 时触发一次 ensureAudioReady()，之后播放优先用
+   解压后的本地 Blob（同步赋值 src，保持在用户手势内，声音不丢）。
+   解压未完成 / 失败：本次播放在本用户手势内同步退回系统童声 TTS，保证一定有声音。 */
+let _audioBlobs = null;        // Map<'audio/xxx.mp3', Blob>
+let _audioExtracting = false;
+let _audioExtracted = false;
+let _audioFailed = false;
+let AUDIO_MODE = 'raw';        // 'raw' 直接播源文件；'zip' 源文件不存在，需解压 audio.zip
+const AUDIO_CACHE = 'mumu-audio-v1';
+/* 探测当前部署形态：git 部署（含散 mp3）→ 'raw'；zip 打包部署（无散 mp3）→ 'zip'。
+   用 manifest 中首个文件的 HEAD 请求判定，HEAD 很快，页面加载后即可定。 */
+async function detectAudioMode() {
+  try {
+    await loadAudioMap();
+    const firstFile = AUDIO_MAP && Object.values(AUDIO_MAP)[0];
+    if (!firstFile) return;
+    const r = await fetch('audio/' + firstFile, { method: 'HEAD' });
+    AUDIO_MODE = r.ok ? 'raw' : 'zip';
+  } catch (e) { AUDIO_MODE = 'raw'; }
+}
+async function ensureAudioReady() {
+  if (AUDIO_MODE !== 'zip') return;                 // 仅 zip 部署需要解压
+  if (_audioExtracted || _audioExtracting || _audioFailed) return;
+  if (typeof JSZip === 'undefined') { _audioFailed = true; return; }   // 未加载则不再重试，走 TTS
+  _audioExtracting = true;
+  try {
+    const cache = await caches.open(AUDIO_CACHE);
+    // 先复用上次解压结果（Cache Storage 持久化，刷新不重复解压）
+    if (!_audioBlobs) {
+      const keys = await cache.keys();
+      if (keys.length > 500) {
+        const m = new Map();
+        await Promise.all(keys.map(async req => {
+          const res = await cache.match(req);
+          if (res) m.set(req.url.replace(location.origin + '/', ''), await res.blob());
+        }));
+        _audioBlobs = m;
+        _audioExtracted = true;   // 关键：从缓存恢复也要标记为已就绪
+      }
+    }
+    if (!_audioBlobs) {
+      const resp = await fetch('audio.zip');
+      if (!resp.ok) throw new Error('audio.zip HTTP ' + resp.status);
+      const zip = await JSZip.loadAsync(await resp.arrayBuffer());
+      const files = Object.values(zip.files).filter(f => !f.dir);
+      const entries = await Promise.all(files.map(async f => ({
+        rel: 'audio/' + f.name,
+        blob: await f.async('blob')
+      })));
+      const m = new Map();
+      entries.forEach(e => m.set(e.rel, e.blob));
+      _audioBlobs = m;                 // 先放进内存，确保本次会话一定能发声
+      _audioExtracted = true;
+      // 持久化到 Cache Storage（尽力而为，失败不影响本次播放）
+      Promise.all(entries.map(e => cache.put(e.rel, new Response(e.blob)).catch(() => {}))).catch(() => {});
+    }
+  } catch (e) {
+    console.warn('[audio] zip 解压失败，改用语音合成:', e);
+    _audioFailed = true;
+    _audioBlobs = null;
+  } finally {
+    _audioExtracting = false;
+  }
+}
+
+/* 命中离线包则播放并返回 true；否则在本次用户手势内同步退回 onFail（TTS），保证一定有声音。 */
 function playEdgeVoice(text, onFail) {
   text = String(text == null ? '' : text).trim();
   if (!_edgeAudio || !AUDIO_MAP || !AUDIO_MAP[text]) return false;
-  const url = 'audio/' + AUDIO_MAP[text];
-  let fired = false;
-  const fail = () => { if (fired) return; fired = true; if (onFail) onFail(); };
-  _edgeAudio.onerror = fail;
-  _edgeAudio.onstalled = null;
-  try { _edgeAudio.src = url; } catch (e) { fail(); return true; }
-  const p = _edgeAudio.play();
-  if (p && p.catch) p.catch(fail);
+  const rel = 'audio/' + AUDIO_MAP[text];
+  const fail = () => { if (onFail) onFail(); };
+  // 已解压且本地有该音频 → 用 Blob（同步赋值 src，保持在用户手势内，声音不丢）
+  if (_audioBlobs && _audioBlobs.has(rel)) {
+    const blobUrl = URL.createObjectURL(_audioBlobs.get(rel));
+    _edgeAudio.onended = () => URL.revokeObjectURL(blobUrl);
+    _edgeAudio.onerror = () => { URL.revokeObjectURL(blobUrl); fail(); };
+    _edgeAudio.onstalled = null;
+    try { _edgeAudio.src = blobUrl; } catch (e) { URL.revokeObjectURL(blobUrl); fail(); return true; }
+    const p = _edgeAudio.play();
+    if (p && p.catch) p.catch(() => { URL.revokeObjectURL(blobUrl); fail(); });
+    return true;
+  }
+  // 本地 / git 部署均含散 mp3 → 直接播源文件（好听音色，零延迟）
+  if (AUDIO_MODE === 'raw') {
+    _edgeAudio.onended = null;
+    _edgeAudio.onerror = () => fail();
+    _edgeAudio.onstalled = null;
+    try { _edgeAudio.src = rel; } catch (e) { fail(); return true; }
+    const p = _edgeAudio.play();
+    if (p && p.catch) p.catch(() => fail());
+    return true;
+  }
+  // zip 部署（无散 mp3）：本次在用户手势内同步退回 TTS 保证有声音，并后台解压
+  if (!_audioExtracted && !_audioExtracting && !_audioFailed) ensureAudioReady();
+  fail();
   return true;
 }
 
