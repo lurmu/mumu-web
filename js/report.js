@@ -59,7 +59,7 @@ function renderReport(d) {
   const weakHtml = (d.weak && d.weak.length)
     ? `<div class="card">
         <div class="card-head"><h2>💡 薄弱 / 易错字</h2>
-          <button class="btn btn-mini" onclick="go('review')">去复习 →</button></div>
+          <button class="btn btn-mini" onclick="go('learn')">去练习 →</button></div>
         <div class="weak-grid">${d.weak.slice(0, 40).map(wk => `
           <div class="weak-chip"><span class="wc-char">${esc(wk.char)}</span>
             <span class="wc-py">${esc(wk.pinyin)}</span>

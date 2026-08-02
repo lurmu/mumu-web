@@ -41,8 +41,7 @@ async function refreshHome(applySettings) {
   if (pb) pb.innerHTML = `📖 学 ${st.today_learn || 0} · 🔁 复习 ${st.today_review || 0} · 📝 测试 ${st.today_test || 0} · 🎮 玩 ${st.today_game || 0}`;
 
   const badge = $('#badgeReview');
-  badge.textContent = st.due;
-  badge.classList.toggle('show', st.due > 0);
+  if (badge) { badge.textContent = st.due; badge.classList.toggle('show', st.due > 0); }
 
   if (applySettings && App.view === 'learn') loadLearn();
   // 静默写回已达成成就（老用户首次进入即点亮里程碑勋章，不弹窗）
@@ -57,7 +56,6 @@ function bindGlobal() {
 
   $('#btnNextStep').onclick = nextStep;
   $('#btnPrevWord').onclick = prevWord;
-  $$('.mode-btn').forEach(b => b.onclick = () => startReview(b.dataset.mode));
 
   $('#btnWordAdd').onclick = () => editWord(null);
   $('#btnWordImport').onclick = importWords;

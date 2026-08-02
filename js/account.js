@@ -99,6 +99,7 @@ const Account = (function () {
       </button>`).join('');
     screen.innerHTML = `
       <div class="login-inner">
+        ${cloudWarnHtml()}
         <div class="login-hero">${typeof sceneHero === 'function' ? sceneHero() : ''}</div>
         <h1 class="login-title">木木识字</h1>
         <p class="login-sub">${_list.length ? '今天轮到哪位小朋友来学习呀？' : '云端账号已登录，正在准备…'}</p>
@@ -135,6 +136,7 @@ const Account = (function () {
       `<button class="av-opt ${i === 0 ? 'sel' : ''}" data-av="${e}">${e}</button>`).join('');
     screen.innerHTML = `
       <div class="login-inner">
+        ${cloudWarnHtml()}
         <div class="login-hero">${typeof sceneHero === 'function' ? sceneHero() : ''}</div>
         <h1 class="login-title">木木识字</h1>
         <p class="login-sub">先注册一个账号，就能在电脑 / 手机 / 平板上同步学习进度啦～</p>
@@ -213,6 +215,15 @@ const Account = (function () {
     document.getElementById('rgOk').onclick = () => createLocalGo(onEnter, pick);
   }
 
+  /* 云端未就绪时的提示横幅（表缺失 / 邮箱确认未关） */
+  function cloudWarnHtml() {
+    if (!(window.Cloud && Cloud.active())) return '';
+    if (Cloud.setupNote && Cloud.setupNote() === 'no_table') {
+      return `<div class="cloud-warn">⚠️ 云端同步未生效：请在 Supabase 控制台 SQL Editor 粘贴运行项目里的 <b>supabase/schema.sql</b>，并到 Authentication → Providers → Email 关闭「邮箱确认」。当前已降级为本地模式（数据仅存本设备）。</div>`;
+    }
+    return '';
+  }
+
   async function registerGo(onEnter, pick) {
     const name = (document.getElementById('rgName').value || '').trim();
     if (!name) { toast('请先填小朋友昵称哦～'); return; }
@@ -230,6 +241,8 @@ const Account = (function () {
       if (/already registered|already been registered|User already|already exists/i.test(msg)) {
         try { await Cloud.signIn(email, pw); }
         catch (e2) { toast('该邮箱已注册，但登录失败：' + (e2.message || e2)); return; }
+      } else if (/not confirmed|confirm your (e-)?mail|email/i.test(msg)) {
+        toast('注册成功，但邮箱尚未确认：请到邮箱点击确认链接后再登录（或在 Supabase 关闭邮箱确认）');
       } else {
         toast('云端注册失败，已改为本地创建：' + (msg || '网络错误'));
       }
@@ -267,6 +280,11 @@ const Account = (function () {
 
   /* ---------- 创建 / 添加小朋友 ---------- */
   function openCreate(onEnter) {
+    // 云端已配置但未登录：添加小朋友 = 注册/登录一体（避免「添加」和「登录」分离）
+    if (window.Cloud && Cloud.active() && !Cloud.loggedIn()) {
+      renderRegister(onEnter);
+      return;
+    }
     const avHtml = AVATARS.map((e, i) =>
       `<button class="av-opt ${i === 0 ? 'sel' : ''}" data-av="${e}">${e}</button>`).join('');
     modal(`<div class="create-box">

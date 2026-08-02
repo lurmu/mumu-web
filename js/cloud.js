@@ -12,6 +12,7 @@ const Cloud = (function () {
   let user = null;
   let cfg = { url: '', anon: '' };
   let _pushTimer = null;
+  let setupNote = '';   // '' | 'no_table' —— 云端数据表是否就绪
 
   /* ---------- 配置（设备级，存在 IndexedDB） ---------- */
   async function loadCfg() {
@@ -41,6 +42,7 @@ const Cloud = (function () {
     const { data } = await client.auth.getSession();   // 等待恢复已保存的登录态
     user = data.session ? data.session.user : null;
     client.auth.onAuthStateChange((_e, session) => { user = session ? session.user : null; });
+    await probeSetup();
     bindHooks();
     return true;
   }
@@ -82,6 +84,18 @@ const Cloud = (function () {
     return user;
   }
   function signOut() { if (client) client.auth.signOut(); user = null; }
+
+  /* ---------- 部署自检：云端 children 表是否存在 ----------
+     表缺失时 Supabase REST 返回 PGRST205（Could not find the table），
+     用于在 UI 上明确提示用户「需运行 schema.sql」，而不是静默降级。 */
+  async function probeSetup() {
+    if (!client) { setupNote = ''; return; }
+    try {
+      const { error } = await client.from('children').select('id').limit(1);
+      if (error && /PGRST205|Could not find the table/i.test(error.message || '')) setupNote = 'no_table';
+      else setupNote = '';
+    } catch (e) { setupNote = ''; }
+  }
 
   /* ---------- 云端读写 ---------- */
   async function listChildren() {
@@ -192,5 +206,5 @@ const Cloud = (function () {
   }
 
   return { init, loadCfg, saveCfg, active, loggedIn, email, status, signIn, signUp, signOut,
-    pullBeforeEnter, pushNow, syncAccounts, u8ToB64, b64ToU8 };
+    pullBeforeEnter, pushNow, syncAccounts, u8ToB64, b64ToU8, setupNote: () => setupNote };
 })();

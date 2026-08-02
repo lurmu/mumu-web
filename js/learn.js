@@ -1,6 +1,8 @@
-/* ============ 模块1：每日学习 ============ */
+/* ============ 模块1：今日学习（学习前先复习 = 合并「智能复习 + 每日练习 + 今日学习」） ============ */
 const Learn = {
-  words: [], idx: 0, step: 0, doneIds: new Set(), wrong: 0, goal: 8, note: ''
+  words: [], idx: 0, step: 0, doneIds: new Set(), wrong: 0, goal: 8, note: '',
+  phase: 'learn',                       // 'review' | 'learn'
+  reviewQs: [], reviewIdx: 0, reviewRight: 0, reviewWrong: 0, reviewWrongChars: [], locked: false
 };
 
 /* 可选：在线时加载 hanzi-writer 获得真实笔顺动画，离线自动降级为描红 */
@@ -29,7 +31,23 @@ function cartoonMedal() {
 
 VIEW_INIT.learn = loadLearn;
 
+/* 入口：先复习（到期字），再学习（今日新字） */
 async function loadLearn() {
+  // 阶段一：学习前先复习今天该复习的字（合并自「智能复习 / 每日练习」的 quiz）
+  const d = await apiGet('/api/review/due', { mode: 'due', limit: 15 }).catch(() => ({}));
+  Learn.reviewQs = (d && d.questions) || [];
+  Learn.reviewIdx = 0; Learn.reviewRight = 0; Learn.reviewWrong = 0; Learn.reviewWrongChars = [];
+  if (Learn.reviewQs.length) {
+    Learn.phase = 'review';
+    showLearnHead(false);
+    renderReviewPhase();
+    return;
+  }
+  Learn.phase = 'learn';
+  loadLearnMain();
+}
+
+async function loadLearnMain() {
   const d = await apiGet('/api/learn/today');
   Learn.words = d.words || [];
   Learn.goal = d.goal;
@@ -40,9 +58,85 @@ async function loadLearn() {
   Learn.idx = i < 0 ? Learn.words.length : i;
   Learn.step = 0;
   Learn.note = '';
+  showLearnHead(true);
   renderLearn();
 }
 
+/* 学习头部（步骤条 + 上一步/下一步）在「复习阶段」隐藏 */
+function showLearnHead(show) {
+  const h = document.querySelector('.learn-head');
+  if (h) h.style.display = show ? '' : 'none';
+  const note = $('#learnNote'); if (note) note.style.display = show ? '' : 'none';
+  $('#btnNextStep').style.display = show ? '' : 'none';
+  $('#btnPrevWord').style.display = show ? '' : 'none';
+}
+
+/* ---------- 复习阶段（学习前先复习） ---------- */
+function renderReviewPhase() {
+  const box = $('#learnCard');
+  if (!Learn.reviewQs.length || Learn.reviewIdx >= Learn.reviewQs.length) { startLearnAfterReview(); return; }
+  const q = Learn.reviewQs[Learn.reviewIdx];
+  Learn.locked = false;
+  const total = Learn.reviewQs.length;
+  box.innerHTML = '';
+  box.appendChild(el(`
+    <div>
+      <div class="quiz-bar">
+        <span>📅 先复习 · 第 ${Learn.reviewIdx + 1} / ${total} 题</span>
+        <span>✅ ${Learn.reviewRight} &nbsp; ❌ ${Learn.reviewWrong}</span>
+      </div>
+      <div class="progress-bar" style="height:14px;margin-bottom:20px">
+        <div class="progress-fill" style="width:${Learn.reviewIdx / total * 100}%"></div>
+      </div>
+      <div class="quiz-hint">学习前先复习一下这几个字吧～</div>
+      <div class="quiz-stem">
+        <div class="quiz-hint">${esc(q.hint)}</div>
+        <div class="${q.type === 'pinyin2char' ? 'quiz-pinyin' : 'quiz-char'}" id="stem">${q.type !== 'pinyin2char' ? `<span class="stem-emo">${charEmoji(q.char)}</span>` : ''}${esc(q.stem)}</div>
+      </div>
+      <div class="opt-grid" id="opts">
+        ${q.options.map(o => `<div class="opt" data-v="${esc(o)}">${esc(o)}<span class="opt-spk" title="读一读">🔊</span></div>`).join('')}
+      </div>
+      <div style="margin-top:18px;text-align:center">
+        <button class="btn btn-ghost btn-mini" id="skipReview">跳过复习，直接学新字 →</button>
+      </div>
+    </div>`));
+  $('#stem', box).onclick = () => speak(q.char);
+  if (q.type !== 'pinyin2char') speak(q.char); else speak(q.stem);
+  $$('.opt', box).forEach(o => {
+    o.onclick = () => answerReviewPhase(o, q);
+    const spk = o.querySelector('.opt-spk');
+    if (spk) spk.onclick = (e) => { e.stopPropagation(); speak(o.dataset.v); };
+  });
+  $('#skipReview', box).onclick = () => startLearnAfterReview();
+}
+
+async function answerReviewPhase(node, q) {
+  if (Learn.locked) return;
+  Learn.locked = true;
+  const ok = node.dataset.v === q.answer;
+  node.classList.add(ok ? 'right' : 'wrong');
+  if (ok) { Learn.reviewRight++; speak('答对了'); }
+  else {
+    Learn.reviewWrong++; Learn.reviewWrongChars.push(q.char);
+    $$('.opt').forEach(o => { if (o.dataset.v === q.answer) o.classList.add('right'); });
+    speak(q.char + '，' + q.pinyin, 0.65);
+  }
+  const r = await apiPost('/api/review/answer', { word_id: q.word_id, correct: ok });
+  setReward(r);
+  checkMedals();
+  setTimeout(() => { Learn.reviewIdx++; renderReviewPhase(); }, ok ? 620 : 1600);
+}
+
+function startLearnAfterReview() {
+  if (Learn.reviewWrongChars.length) {
+    toast('复习完成，' + Learn.reviewWrongChars.length + ' 个字要多练练～');
+  }
+  Learn.phase = 'learn';
+  showLearnHead(true);
+  loadLearnMain();
+}
+
+/* ---------- 学习阶段（今日新字：认字→跟读→组词→描红） ---------- */
 /* 学完当日字后，自动推荐"继续往后学"：similar=智能相似推荐，random=随机推荐 */
 async function appendMore(mode, n) {
   n = n || 8;
@@ -77,7 +171,7 @@ function renderLearn() {
           : '还想多学一点？下面是为你推荐的相似字 / 随机字～'}</p>
         <div style="margin-top:18px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
           <button class="btn btn-primary" onclick="appendMore('ai',8)">🤖 AI 推荐新字继续学</button>
-          <button class="btn btn-blue" onclick="go('review')">🔁 去复习</button>
+          <button class="btn btn-blue" onclick="loadLearn()">🔁 再复习一遍</button>
           <button class="btn btn-green" onclick="go('game')">🎮 玩游戏去</button>
         </div></div>`;
     return;
@@ -294,6 +388,3 @@ function prevWord() {
   else if (Learn.idx > 0) { Learn.idx--; Learn.step = 3; }
   renderLearn();
 }
-
-/* 卡通完成勋章 SVG（带闪烁闪光）——完成弹窗装饰，定义在文件顶部 cartoonMedal() */
-

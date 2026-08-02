@@ -149,7 +149,7 @@ async function submitExam() {
         ${r.weak_chars.map(c => `<span class="mini-char bad">${esc(c)}</span>`).join('')}</div>
     </div>` : ''}
     <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
-      <button class="btn btn-yellow" onclick="go('review');startReview('weak')">💪 立刻练薄弱字</button>
+      <button class="btn btn-yellow" onclick="go('learn')">💪 立刻练薄弱字</button>
       <button class="btn btn-blue" onclick="examHome()">📈 查看成长曲线</button>
     </div>`;
   if (r.rate >= 80) confetti(80);

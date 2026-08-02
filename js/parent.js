@@ -128,7 +128,7 @@ async function loadParent() {
         ${(rep.weak||[]).length?`<div class="chip-list" style="justify-content:flex-start">
           ${rep.weak.map(w=>`<span class="mini-char bad" title="错 ${w.total_wrong} 次">${esc(w.char)}<span style="font-size:12px;font-family:var(--ui)"> ${w.total_wrong}✗</span></span>`).join('')}
         </div>
-        <div style="margin-top:16px"><button class="btn btn-yellow btn-mini" onclick="go('review');startReview('weak')">带孩子强化练习 →</button></div>`
+        <div style="margin-top:16px"><button class="btn btn-yellow btn-mini" onclick="go('learn')">带孩子练习 →</button></div>`
         :'<p style="color:var(--ink-soft)">暂无薄弱字，掌握得不错 👍</p>'}
       </div>
       </div>
