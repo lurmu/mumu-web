@@ -90,6 +90,8 @@ function bindGlobal() {
 
   $('#btnSwitch').onclick = () => { if (window.__enterApp) Account.showLogin(window.__enterApp); };
 
+  $('#btnSettings').onclick = () => go('parent');
+
   $('#btnSound').onclick = async () => {
     const on = App.state.settings.voice_on === '1' ? '0' : '1';
     App.state.settings.voice_on = on;
