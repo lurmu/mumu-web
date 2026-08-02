@@ -14,7 +14,6 @@ async function refreshHome(applySettings) {
   document.body.dataset.theme = s.theme || 'macaron';
   document.body.classList.toggle('eye-care', s.eye_care === '1');
   $('#btnEye').classList.toggle('off', s.eye_care !== '1');
-  $('#btnSound').classList.toggle('off', s.voice_on !== '1');
 
   // 首页
   const who = (Account.current() && Account.current().name) || s.child_name || '小朋友';
@@ -91,15 +90,6 @@ function bindGlobal() {
   $('#btnSwitch').onclick = () => { if (window.__enterApp) Account.showLogin(window.__enterApp); };
 
   $('#btnSettings').onclick = () => go('parent');
-
-  $('#btnSound').onclick = async () => {
-    const on = App.state.settings.voice_on === '1' ? '0' : '1';
-    App.state.settings.voice_on = on;
-    $('#btnSound').classList.toggle('off', on !== '1');
-    await apiPost('/api/settings/save', { voice_on: on });
-    toast(on === '1' ? '🔊 语音已开启' : '🔇 语音已关闭');
-    if (on === '1') speak('语音打开啦');
-  };
 
   // 键盘快捷键：Enter 下一步
   document.addEventListener('keydown', e => {
