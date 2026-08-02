@@ -80,7 +80,7 @@ async function loadParent() {
         <div class="form-row"><label>接口地址</label><input class="input" id="pDeepBase" placeholder="https://api.deepseek.com" value="${esc(s.deepseek_base||'https://api.deepseek.com')}"></div>
         <div class="form-row"><label></label><span style="font-size:15px;color:var(--ink-soft);line-height:1.5">⚠️ 浏览器直连 DeepSeek 可能受跨域(CORS)限制；若提示连接失败，可在"接口地址"填入你自己的 CORS 代理地址。</span></div>
         <div class="form-row"><label></label>
-          <button class="btn btn-mini btn-ghost" id="pDeepTest">测试连接</button>
+          <button class="btn btn-mini btn-primary" id="pDeepSave">保存 AI 模型</button>
           <span id="pDeepTestR" style="font-size:15px;color:var(--ink-soft)"></span>
         </div>
       </div>
@@ -220,7 +220,7 @@ async function loadParent() {
   };
   $('#pPitch').onchange = () => speak('小朋友，我们一起学写字');
 
-  $('#pSave').onclick = async () => {
+  async function saveSettings() {
     await apiPost('/api/settings/save', {
       grade: $('#pGrade').value,
       daily_goal: $('#pGoal').value,
@@ -234,28 +234,21 @@ async function loadParent() {
       deepseek_base: ($('#pDeepBase').value || 'https://api.deepseek.com').trim()
     });
     pickVoice();
-    toast('设置已保存 ✓');
     await refreshHome(true);
+  }
+
+  $('#pSave').onclick = async () => {
+    await saveSettings();
+    toast('设置已保存 ✓');
   };
 
-  const deepTest = $('#pDeepTest');
-  if (deepTest) deepTest.onclick = async () => {
-    const r = $('#pDeepTestR'); r.style.color = 'var(--ink-soft)'; r.textContent = '测试中…';
-    const key = ($('#pDeepKey').value || '').trim();
-    const base = ($('#pDeepBase').value || 'https://api.deepseek.com').trim().replace(/\/+$/, '');
-    const model = ($('#pDeepModel').value || 'deepseek-chat').trim();
-    if (!key) { r.style.color = '#D07070'; r.textContent = '❌ 请先填写 API Key'; return; }
+  const deepSave = $('#pDeepSave');
+  if (deepSave) deepSave.onclick = async () => {
+    const r = $('#pDeepTestR'); r.style.color = 'var(--ink-soft)'; r.textContent = '保存中…';
     try {
-      const resp = await fetch(base + '/chat/completions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-        body: JSON.stringify({ model, temperature: 0.3, response_format: { type: 'json_object' },
-          messages: [{ role: 'user', content: '只回复 JSON: {"ok":true}' }] })
-      });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      await resp.json();
-      r.style.color = '#2E9E5B'; r.textContent = '✅ 连接成功';
-    } catch (e) { r.style.color = '#D07070'; r.textContent = '❌ ' + e.message; }
+      await saveSettings();
+      r.style.color = '#2E9E5B'; r.textContent = '✅ AI 模型已保存';
+    } catch (e) { r.style.color = '#D07070'; r.textContent = '❌ ' + (e.message || e); }
   };
 
   $('#pReset').onclick = () => {
