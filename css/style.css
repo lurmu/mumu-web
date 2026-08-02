@@ -556,6 +556,14 @@ canvas.chart{ width:100%; height:230px; display:block; }
 .trace-bubble::before{ content:""; position:absolute; left:14px; top:-9px; border:7px solid transparent; border-bottom-color:#FFD98A; }
 @keyframes bubbleBob{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-4px);} }
 
+/* ============ 姓名描红 ============ */
+.name-preview{ display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+.name-char{ font-family:var(--kai); font-size:clamp(28px,8vw,40px); font-weight:700; color:#CDBFAE;
+  width:56px; height:56px; border-radius:14px; display:flex; align-items:center; justify-content:center;
+  background:var(--card); border:2px solid var(--line); transition:.18s; }
+.name-char.on{ color:var(--ink); border-color:var(--blue); box-shadow:var(--shadow); transform:translateY(-3px); }
+.name-nav{ display:flex; gap:12px; justify-content:center; margin-top:16px; }
+
 @media (max-width:900px){
   .stat-grid,.quick-row,.parent-grid,.game-menu,.link-grid{ grid-template-columns:1fr 1fr; }
   .hero-art{ display:none; }
