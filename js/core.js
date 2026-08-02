@@ -220,33 +220,60 @@ function playEdgeVoice(text, onFail) {
   return true;
 }
 
-function speakFallback(text, rate = 0.75) {
-  if (!window.speechSynthesis) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(String(text));
-    u.lang = 'zh-CN';
-    u.rate = rate;
-    u.pitch = Math.min(2, voicePitch * (parseFloat(App.state.settings.voice_pitch) || 1));
-    if (voiceZH) u.voice = voiceZH;
-    speechSynthesis.speak(u);
-  } catch (e) { /* 忽略 */ }
+/* ============ 仅用「微软·云夏 儿童音」离线包发声 ============
+   整句/整词命中音频包 → 直接播；否则按单字逐个播放。
+   全程只用这一种云夏童声，绝不退回系统语音合成（避免机器音 / 多种音色混用）。 */
+
+/* 播放音频包中的单个词条，返回 Promise（播完 resolve）。
+   优先用已解压的本地 Blob，否则 git/本地部署下直接播 audio/<file> 源文件。 */
+function playPkg(key) {
+  return new Promise(resolve => {
+    if (!AUDIO_MAP || !AUDIO_MAP[key]) { resolve(false); return; }
+    const rel = 'audio/' + AUDIO_MAP[key];
+    const a = new Audio();
+    let url = null;
+    const done = (ok) => { if (url) { try { URL.revokeObjectURL(url); } catch (e) {} } resolve(ok); };
+    if (_audioBlobs && _audioBlobs.has(rel)) {
+      url = URL.createObjectURL(_audioBlobs.get(rel));
+      a.onended = () => done(true);
+      a.onerror = () => done(false);
+      a.src = url;
+    } else if (AUDIO_MODE === 'raw') {
+      a.onended = () => done(true);
+      a.onerror = () => done(false);
+      a.src = rel;
+    } else {
+      resolve(false); return;
+    }
+    const p = a.play();
+    if (p && p.catch) p.catch(() => done(false));
+  });
 }
 
 function speak(text, rate = 0.75) {
   if (App.state.settings.voice_on === '0') return;
   text = String(text == null ? '' : text).trim();
   if (!text) return;
-  const fail = () => speakFallback(text, rate);
-  // 音频包已就绪：同步播放，保持在用户手势内，规避浏览器自动播放拦截
-  if (AUDIO_MAP && AUDIO_MAP[text]) { playEdgeVoice(text, fail); return; }
-  loadAudioMap().then(() => { if (!playEdgeVoice(text, fail)) speakFallback(text, rate); });
+  // 整句/整词命中音频包：直接播（云夏童声）
+  if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
+  // 否则拆单字逐个播：保证全程同一种云夏儿童音，不出现系统机器音 / 多种音色
+  const chars = Array.from(text).filter(c => /\S/.test(c));
+  let i = 0;
+  const next = () => {
+    while (i < chars.length) {
+      const ch = chars[i++];
+      if (AUDIO_MAP && AUDIO_MAP[ch]) { playPkg(ch).then(next); return; }
+      // 该字无音频（标点 / 数字等）→ 跳过，不发声也不退回机器音
+    }
+  };
+  if (AUDIO_MAP) { next(); return; }
+  loadAudioMap().then(() => { if (AUDIO_MAP[text]) playPkg(text); else next(); });
 }
 
-/* ---------- 拼音音节朗读（严格按汉语拼音发音） ----------
+/* ---------- 拼音音节朗读（严格按汉语拼音发音，仍只用云夏包） ----------
    离线「云夏」儿童音包已预生成全部拼音音节（bo/po/zhi/a/ang… 及声调 ā á ǎ à 等）。
-   读法：① 精确匹配（带调号）；② 去调号再匹配（如 zhī→zhi）；③ 单 ü 归为 lǜ；
-   ④ 兜底用系统语音朗读「去调号音节」，尽量避免被读成英文字母。 */
+   读法：① 带调号精确匹配；② 去调号再匹配（如 zhī→zhi）；③ 单 ü 归为 lǜ。
+   云夏包已覆盖全部拼音音节，无命中则静默（不退回系统机器音）。 */
 const PY_TONE_MAP = {
   'ā':'a','á':'a','ǎ':'a','à':'a','ē':'e','é':'e','ě':'e','è':'e',
   'ī':'i','í':'i','ǐ':'i','ì':'i','ō':'o','ó':'o','ǒ':'o','ò':'o',
@@ -260,11 +287,10 @@ function speakPinyin(syl) {
   if (!syl) return;
   let key = (syl === 'ü') ? 'lǜ' : syl;   // 单 ü 无独立音频，归为 lǜ
   const base = stripTone(key);
-  const finish = () => speakFallback(base);             // ③ 兜底（去调号，避免读字母）
   const run = () => {
-    if (playEdgeVoice(key, finish)) return;             // ① 带调号精确匹配
-    if (base !== key && playEdgeVoice(base, finish)) return;  // ② 去调号匹配
-    finish();                                            // ③ 兜底
+    if (playEdgeVoice(key, null)) return;             // ① 带调号精确匹配
+    if (base !== key && playEdgeVoice(base, null)) return;  // ② 去调号匹配
+    // ③ 无音频则静默（不退回系统机器音；云夏包已覆盖全部拼音音节）
   };
   if (AUDIO_MAP) { run(); return; }                     // 音频包就绪则同步播放（保持在手势内）
   loadAudioMap().then(run);

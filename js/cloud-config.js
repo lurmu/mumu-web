@@ -15,6 +15,6 @@
  * 留空 '' 时自动降级为"本机离线模式"（数据只存在本浏览器），网站照常可用。
  * ============================================================ */
 window.__SUPABASE_CONFIG = {
-  url: '',   // 例如：https://xxxx.supabase.co
-  anon: ''   // 例如：eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+  url: 'https://xqamxsgwqqqhqrqpvglk.supabase.co',
+  anon: 'sb_publishable_sb7muVMafWXnk8HIZ24twg_NSutA5HE'
 };
