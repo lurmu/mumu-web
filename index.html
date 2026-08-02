@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>木木识字 · 儿童识字工作台</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌰</text></svg>">
+</head>
+<body data-theme="macaron">
+
+<!-- ============ 登录选择页（多账号 · 进度独立） ============ -->
+<div id="loginScreen" class="login-screen"></div>
+
+<!-- ============ 顶部栏 ============ -->
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon"></span>
+    <div>
+      <div class="brand-name">木木识字</div>
+      <div class="brand-sub" id="brandSub">今天也要加油鸭～</div>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="chip chip-star" title="星星">⭐ <b id="starCount">0</b></div>
+    <div class="chip chip-point" title="积分">🍬 <b id="pointCount">0</b></div>
+    <button class="icon-btn" id="btnSwitch" title="切换小朋友"><span class="tic" data-ic="user" data-size="22"></span></button>
+    <button class="icon-btn" id="btnEye" title="护眼模式">🌙</button>
+    <button class="icon-btn" id="btnSound" title="语音朗读开关">🔊</button>
+  </div>
+</header>
+
+<!-- ============ 导航 ============ -->
+<nav class="tabbar" id="tabbar">
+  <button class="tab active" data-view="home"><span class="tic" data-ic="home"></span>首页</button>
+  <button class="tab" data-view="learn"><span class="tic" data-ic="book"></span>今日学习</button>
+  <button class="tab" data-view="review"><span class="tic" data-ic="review"></span>智能复习<i class="badge" id="badgeReview"></i></button>
+  <button class="tab" data-view="exam"><span class="tic" data-ic="medal"></span>识字测试</button>
+  <button class="tab" data-view="game"><span class="tic" data-ic="game"></span>游戏乐园</button>
+  <button class="tab" data-view="honor"><span class="tic" data-ic="honor"></span>荣誉墙</button>
+  <button class="tab" data-view="report"><span class="tic" data-ic="chart"></span>学习报告</button>
+  <button class="tab" data-view="pinyin"><span class="tic" data-ic="pinyin"></span>拼音</button>
+  <button class="tab" data-view="words"><span class="tic" data-ic="stack"></span>词库</button>
+  <button class="tab" data-view="parent"><span class="tic" data-ic="gear"></span>设置</button>
+</nav>
+
+<main id="main">
+
+<!-- ============ 首页 ============ -->
+<section class="view active" id="view-home">
+  <div class="hero">
+    <div class="hero-text">
+      <h1 id="helloText">你好呀，小朋友！</h1>
+      <p id="heroTip">今天有 <b>8</b> 个新字宝宝在等你哦～</p>
+      <button class="btn btn-primary btn-xl" data-go="learn">开始今天的学习 →</button>
+    </div>
+    <div class="hero-art">
+      <div class="hero-scene-wrap" id="heroScene"></div>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat-card pink">
+      <div class="stat-num" id="stLearned">0</div><div class="stat-label">已学汉字</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-num" id="stToday">0</div><div class="stat-label">今日已学</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-num" id="stDue">0</div><div class="stat-label">待复习</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-num" id="stStreak">0</div><div class="stat-label">连续天数</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>今日进度</h2><span id="progressText">0 / 8</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-break" id="progressBreak">📖 学 0 · 🔁 复习 0 · 📝 测试 0 · 🎮 玩 0</div>
+    <div class="quick-row">
+      <button class="quick-btn q1" data-go="learn"><span class="tic" data-ic="study" data-size="40"></span>每日学习</button>
+      <button class="quick-btn q2" data-go="review"><span class="tic" data-ic="review" data-size="40"></span>智能复习</button>
+      <button class="quick-btn q3" data-go="exam"><span class="tic" data-ic="exam" data-size="40"></span>识字量测试</button>
+      <button class="quick-btn q4" data-go="game"><span class="tic" data-ic="game" data-size="40"></span>游戏奖励</button>
+    </div>
+  </div>
+
+</section>
+
+<!-- ============ 今日学习 ============ -->
+<section class="view" id="view-learn">
+  <div class="learn-head">
+    <div class="steps" id="learnSteps">
+      <div class="step active" data-step="0"><i>1</i>认字</div>
+      <div class="step" data-step="1"><i>2</i>跟读</div>
+      <div class="step" data-step="2"><i>3</i>组词</div>
+      <div class="step" data-step="3"><i>4</i>描红</div>
+    </div>
+    <div class="learn-count"><span id="learnIdx">1</span> / <span id="learnTotal">8</span></div>
+  </div>
+
+  <div class="learn-note" id="learnNote" style="display:none"></div>
+
+  <div class="card learn-card" id="learnCard">
+    <div class="card-loading">加载中…</div>
+  </div>
+
+  <div class="learn-nav">
+    <button class="btn btn-ghost" id="btnPrevWord">← 上一个</button>
+    <button class="btn btn-primary btn-xl" id="btnNextStep">下一步 →</button>
+  </div>
+</section>
+
+<!-- ============ 智能复习 ============ -->
+<section class="view" id="view-review">
+  <div class="mode-row">
+    <button class="mode-btn active" data-mode="due">📅 今日该复习</button>
+    <button class="mode-btn" data-mode="weak">💪 薄弱字强化</button>
+    <button class="mode-btn" data-mode="all">🎲 随机练一练</button>
+  </div>
+  <div class="card" id="reviewCard"><div class="card-loading">加载中…</div></div>
+</section>
+
+<!-- ============ 识字测试 ============ -->
+<section class="view" id="view-exam">
+  <div class="card" id="examCard"></div>
+</section>
+
+<!-- ============ 游戏乐园 ============ -->
+<section class="view" id="view-game">
+  <div class="card" id="gameCard"></div>
+</section>
+
+<!-- ============ 荣誉墙 ============ -->
+<section class="view" id="view-honor">
+  <div id="honorBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
+</section>
+
+<!-- ============ 学习报告 ============ -->
+<section class="view" id="view-report">
+  <div id="reportBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
+</section>
+
+<!-- ============ 词库管理 ============ -->
+<section class="view" id="view-words">
+  <div class="card">
+    <div class="card-head"><h2>📚 词库管理</h2><span id="wordsTotal"></span></div>
+    <div class="toolbar">
+      <select id="wGrade" class="input"></select>
+      <input id="wSearch" class="input" placeholder="搜索汉字 / 拼音 / 组词…">
+      <button class="btn btn-mini" id="btnWordAdd">➕ 新增</button>
+      <button class="btn btn-mini" id="btnWordImport">📥 导入</button>
+      <button class="btn btn-mini" id="btnWordExport">📤 导出CSV</button>
+    </div>
+    <div class="table-wrap"><table class="wtable" id="wordsTable"></table></div>
+  </div>
+</section>
+
+<!-- ============ 家长后台 ============ -->
+<section class="view" id="view-parent">
+  <div id="parentBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
+</section>
+
+<!-- ============ 汉语拼音学习 ============ -->
+<section class="view" id="view-pinyin">
+  <div id="pinyinBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
+</section>
+
+</main>
+
+<!-- ============ 弹窗 ============ -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<!-- ============ 奖励飘窗 ============ -->
+<div id="toast" class="toast"></div>
+<div id="confetti"></div>
+
+<!-- 加载顺序：seed → db → account → api → 核心 → 各模块 -->
+<script src="js/seed.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/db.js"></script>
+<script src="js/account.js"></script>
+<script src="js/api.js"></script>
+<script src="js/emoji_map.js"></script>
+<script src="js/core.js"></script>
+<script src="js/learn.js"></script>
+<script src="js/review.js"></script>
+<script src="js/exam.js"></script>
+<script src="js/words.js"></script>
+<script src="js/game.js"></script>
+<script src="js/parent.js"></script>
+<script src="js/honor.js"></script>
+<script src="js/report.js"></script>
+<script src="js/pinyin.js"></script>
+<!-- 云端同步（Supabase）：UMD 全局变量 supabase；本地优先，未配置不影响使用 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<!-- 部署期后端配置：填写一次即可让注册/登录直连后端，进度自动同步 -->
+<script src="js/cloud-config.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

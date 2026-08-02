@@ -1,0 +1,302 @@
+/* ============ 木木识字 · 核心工具（静态版，API 走本地 sql.js） ============ */
+const App = { state: { settings: {}, stats: {}, themes: {} }, view: 'home' };
+
+/* ---------- 网络：改为本地 api.js ---------- */
+async function apiGet(path, params) {
+  const r = await Api.handle(path, params || {}, null);
+  return r;
+}
+async function apiPost(path, body) {
+  const r = await Api.handle(path, null, body || {});
+  return r;
+}
+
+/* ---------- DOM ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstElementChild; }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ---------- 语音（Web Speech API） ---------- */
+/* 音色优先级：微软儿童音 > 微软少年/活泼音 > 微软通用女声 > 苹果童声系 > 任意中文
+   微软 Neural 音色仅在 Edge 浏览器 / Windows 上暴露；iOS Safari、macOS 只有苹果音色，会自动降级 */
+const VOICE_RANK = [
+  // —— 微软儿童音（Azure Child 级）——
+  { re: /xiaoshuang|晓双/i,          tag: '微软·晓双 女童', pitch: 1.0,  score: 100 },
+  { re: /xiaoyou|晓悠/i,             tag: '微软·晓悠 女童', pitch: 1.0,  score: 98 },
+  { re: /yunxia|云夏/i,              tag: '微软·云夏 男童', pitch: 1.0,  score: 96 },
+  // —— 微软少年 / 活泼音 ——
+  { re: /xiaoyi|晓伊/i,              tag: '微软·晓伊 少女', pitch: 1.08, score: 88 },
+  { re: /xiaomeng|晓梦/i,            tag: '微软·晓梦',      pitch: 1.08, score: 86 },
+  { re: /xiaoxiao|晓晓/i,            tag: '微软·晓晓',      pitch: 1.15, score: 80 },
+  { re: /xiaochen|晓辰/i,            tag: '微软·晓辰',      pitch: 1.15, score: 76 },
+  { re: /yunxi|云希/i,               tag: '微软·云希',      pitch: 1.15, score: 74 },
+  { re: /^microsoft.*(huihui|yaoyao)/i, tag: '微软·经典中文', pitch: 1.2, score: 60 },
+  { re: /^microsoft/i,               tag: '微软音色',        pitch: 1.18, score: 55 },
+  // —— 苹果偏童声/软萌系（macOS Ventura+ / iOS）——
+  { re: /^(flo|shelley|sandy)\b/i,   tag: '苹果·童声系',    pitch: 1.12, score: 45 },
+  { re: /^(reed|rocko|eddy)\b/i,     tag: '苹果·活泼系',    pitch: 1.15, score: 42 },
+  { re: /tingting|婷婷/i,            tag: '苹果·婷婷',      pitch: 1.22, score: 35 },
+  { re: /^google/i,                  tag: 'Google 普通话',  pitch: 1.2,  score: 30 }
+];
+
+let voiceZH = null, voicePitch = 1.15, voiceTag = '默认中文';
+
+function zhVoices() {
+  if (!window.speechSynthesis) return [];
+  return speechSynthesis.getVoices().filter(v => /zh|chinese|mandarin/i.test(v.lang + ' ' + v.name))
+    .filter(v => !/tw|hk|yue|粤|台/i.test(v.lang));
+}
+
+function rankOf(v) {
+  const key = v.name + ' ' + (v.voiceURI || '');
+  for (const r of VOICE_RANK) if (r.re.test(key)) return r;
+  return { tag: v.name, pitch: 1.18, score: 10 };
+}
+
+/* 音色名精简展示：去掉「(中文（中国大陆）)」「Online (Natural) - Chinese...」等冗长后缀 */
+function shortVoiceName(name) {
+  return String(name)
+    .replace(/\s*Online\s*\(Natural\)\s*/i, ' ')
+    .replace(/\s*[-–]\s*Chinese.*$/i, '')
+    .replace(/\s*\([^)]*中文[^)]*\)\s*/g, '')
+    .replace(/^Microsoft\s+/i, '')
+    .trim() || name;
+}
+
+/* 本设备全部中文音色，按童声匹配度从高到低排序 */
+function allVoicesRanked() {
+  return zhVoices().map(v => ({ v, r: rankOf(v) })).sort((a, b) => b.r.score - a.r.score);
+}
+
+/* 智能挑前 n 个最像童声的音色（同 tag 只保留最高分那个，避免 3 个全是"苹果·童声系"看不出区别） */
+function topVoices(n = 3) {
+  const rows = allVoicesRanked();
+  const out = [], seen = new Set();
+  for (const row of rows) {                       // 第一轮：每种 tag 只取一个
+    if (seen.has(row.r.tag)) continue;
+    seen.add(row.r.tag); out.push(row);
+    if (out.length >= n) return out;
+  }
+  for (const row of rows) {                       // 不足 n 个则放宽去重补齐
+    if (out.includes(row)) continue;
+    out.push(row);
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+function pickVoice() {
+  if (!window.speechSynthesis) return;
+  const vs = zhVoices();
+  if (!vs.length) { voiceZH = null; return; }
+  // 家长手动指定优先
+  const want = (App.state && App.state.settings && App.state.settings.voice_name) || '';
+  if (want) {
+    const hit = vs.find(v => v.name === want);
+    if (hit) { voiceZH = hit; const r = rankOf(hit); voicePitch = r.pitch; voiceTag = r.tag; return; }
+  }
+  let best = null, bestR = null;
+  vs.forEach(v => { const r = rankOf(v); if (!bestR || r.score > bestR.score) { best = v; bestR = r; } });
+  voiceZH = best; voicePitch = bestR.pitch; voiceTag = bestR.tag;
+}
+
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+/* ---------- 微软·云夏 真·儿童音（预生成离线音频包） ----------
+   浏览器原生 Web Speech API 在 iOS / macOS 上只暴露苹果 / Google 音色，
+   微软 Neural 儿童音（云夏 / 晓双 / 晓悠）始终拿不到。
+   解决办法：构建期用 Edge TTS 把词库里每个字 / 词预生成成 mp3，
+   随静态站点一起发布，运行期直接用 <audio> 播放，零延迟、可离线、iPhone 可用。 */
+const MS_VOICE = '__ms_yunxia__';          // 虚拟音色标记：选中它就用离线音频包
+let AUDIO_MAP = null;                      // 文本 -> 文件名
+let AUDIO_LOADING = null;                  // 加载 Promise（去重）
+const _edgeAudio = (typeof Audio !== 'undefined') ? new Audio() : null;
+function loadAudioMap() {
+  if (AUDIO_MAP) return Promise.resolve(AUDIO_MAP);
+  if (AUDIO_LOADING) return AUDIO_LOADING;
+  AUDIO_LOADING = fetch('audio/manifest.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : ({}))
+    .then(m => { AUDIO_MAP = m || {}; return AUDIO_MAP; })
+    .catch(() => { AUDIO_MAP = {}; return AUDIO_MAP; });
+  return AUDIO_LOADING;
+}
+/* 命中离线包则播放并返回 true；若播放被拦截（自动播放策略）或音频缺失，
+   触发 onFail 退回系统童声 TTS。找不到音频直接返回 false。 */
+function playEdgeVoice(text, onFail) {
+  text = String(text == null ? '' : text).trim();
+  if (!_edgeAudio || !AUDIO_MAP || !AUDIO_MAP[text]) return false;
+  const url = 'audio/' + AUDIO_MAP[text];
+  let fired = false;
+  const fail = () => { if (fired) return; fired = true; if (onFail) onFail(); };
+  _edgeAudio.onerror = fail;
+  _edgeAudio.onstalled = null;
+  try { _edgeAudio.src = url; } catch (e) { fail(); return true; }
+  const p = _edgeAudio.play();
+  if (p && p.catch) p.catch(fail);
+  return true;
+}
+
+function speakFallback(text, rate = 0.75) {
+  if (!window.speechSynthesis) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'zh-CN';
+    u.rate = rate;
+    u.pitch = Math.min(2, voicePitch * (parseFloat(App.state.settings.voice_pitch) || 1));
+    if (voiceZH) u.voice = voiceZH;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 忽略 */ }
+}
+
+function speak(text, rate = 0.75) {
+  if (App.state.settings.voice_on === '0') return;
+  text = String(text == null ? '' : text).trim();
+  if (!text) return;
+  const fail = () => speakFallback(text, rate);
+  // 音频包已就绪：同步播放，保持在用户手势内，规避浏览器自动播放拦截
+  if (AUDIO_MAP && AUDIO_MAP[text]) { playEdgeVoice(text, fail); return; }
+  loadAudioMap().then(() => { if (!playEdgeVoice(text, fail)) speakFallback(text, rate); });
+}
+
+/* ---------- 拼音音节朗读（严格按汉语拼音发音） ----------
+   离线「云夏」儿童音包已预生成全部拼音音节（bo/po/zhi/a/ang… 及声调 ā á ǎ à 等）。
+   读法：① 精确匹配（带调号）；② 去调号再匹配（如 zhī→zhi）；③ 单 ü 归为 lǜ；
+   ④ 兜底用系统语音朗读「去调号音节」，尽量避免被读成英文字母。 */
+const PY_TONE_MAP = {
+  'ā':'a','á':'a','ǎ':'a','à':'a','ē':'e','é':'e','ě':'e','è':'e',
+  'ī':'i','í':'i','ǐ':'i','ì':'i','ō':'o','ó':'o','ǒ':'o','ò':'o',
+  'ū':'u','ú':'u','ǔ':'u','ù':'u','ǖ':'ü','ǘ':'ü','ǚ':'ü','ǜ':'ü',
+  'ń':'n','ň':'n','ɡ':'g'
+};
+function stripTone(s) { return String(s).split('').map(c => PY_TONE_MAP[c] || c).join(''); }
+function speakPinyin(syl) {
+  if (App.state.settings.voice_on === '0') return;
+  syl = String(syl == null ? '' : syl).trim();
+  if (!syl) return;
+  let key = (syl === 'ü') ? 'lǜ' : syl;   // 单 ü 无独立音频，归为 lǜ
+  const base = stripTone(key);
+  const finish = () => speakFallback(base);             // ③ 兜底（去调号，避免读字母）
+  const run = () => {
+    if (playEdgeVoice(key, finish)) return;             // ① 带调号精确匹配
+    if (base !== key && playEdgeVoice(base, finish)) return;  // ② 去调号匹配
+    finish();                                            // ③ 兜底
+  };
+  if (AUDIO_MAP) { run(); return; }                     // 音频包就绪则同步播放（保持在手势内）
+  loadAudioMap().then(run);
+}
+
+/* ---------- 首屏解锁音频（规避浏览器自动播放策略） ---------- */
+function unlockAudio() {
+  try {
+    if (window.speechSynthesis) speechSynthesis.resume();
+    if (_edgeAudio) { try { _edgeAudio.load(); } catch (e) {} }
+  } catch (e) { /* 忽略 */ }
+  window.removeEventListener('pointerdown', unlockAudio);
+  window.removeEventListener('touchstart', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('touchstart', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
+/* ---------- 提示 / 弹窗 ---------- */
+let toastTimer = null;
+function toast(msg, ms = 1800) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+function modal(html) { $('#modalBox').innerHTML = html; $('#modalMask').classList.add('show'); }
+function closeModal() { $('#modalMask').classList.remove('show'); }
+document.addEventListener('click', e => { if (e.target.id === 'modalMask') closeModal(); });
+
+/* ---------- 撒花（卡通形状：圆点 / 星星 / 爱心 / 闪光 / 笑脸） ---------- */
+function confetti(n = 60) {
+  const box = $('#confetti');
+  if (!box) return;
+  const colors = ['#FFB3C7', '#A8D8F0', '#FFE29A', '#B5E6C4', '#D8C4F0', '#FFCBA4'];
+  const kinds = ['dot', 'star', 'heart', 'spark', 'smile'];
+  const shapeSVG = {
+    dot: c => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="${c}"/></svg>`,
+    star: c => `<svg viewBox="0 0 24 24"><path d="M12 2 L14.6 9 L22 9.6 L16 14.6 L18 22 L12 17.6 L6 22 L8 14.6 L2 9.6 L9.4 9 Z" fill="${c}"/></svg>`,
+    heart: c => `<svg viewBox="0 0 24 24"><path d="M12 21 C3 14 4 7 9 7 C11 7 12 9 12 9 C12 9 13 7 15 7 C20 7 21 14 12 21 Z" fill="${c}"/></svg>`,
+    spark: c => `<svg viewBox="0 0 24 24"><path d="M12 2 L13.7 10 L22 12 L13.7 14 L12 22 L10.3 14 L2 12 L10.3 10 Z" fill="${c}"/></svg>`,
+    smile: c => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="${c}"/><circle cx="9" cy="10" r="1.3" fill="#6b4f3a"/><circle cx="15" cy="10" r="1.3" fill="#6b4f3a"/><path d="M8 14.5 C10 17.5 14 17.5 16 14.5" stroke="#6b4f3a" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`
+  };
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'cf';
+    const col = colors[i % colors.length];
+    const kind = kinds[i % kinds.length];
+    c.innerHTML = (shapeSVG[kind] || shapeSVG.dot)(col);
+    c.style.left = (Math.random() * 100) + 'vw';
+    c.style.top = '-30px';
+    c.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    c.style.animationDelay = (Math.random() * .6) + 's';
+    box.appendChild(c);
+    setTimeout(() => c.remove(), 4600);
+  }
+}
+
+/* ---------- 奖励显示 ---------- */
+function setReward(r) {
+  if (!r) return;
+  if (r.points != null) { App.state.settings.points = r.points; $('#pointCount').textContent = r.points; }
+  if (r.stars != null) { App.state.settings.stars = r.stars; $('#starCount').textContent = r.stars; }
+}
+
+/* ---------- 视图切换 ---------- */
+const VIEW_INIT = {};
+function go(view) {
+  App.view = view;
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (view === 'home' && window.refreshHome) refreshHome();   // 回到首页即刷新今日进度（学/复习/测试/游戏都会同步）
+  if (VIEW_INIT[view]) VIEW_INIT[view]();
+}
+
+/* ---------- 简易图表（无依赖 Canvas） ---------- */
+function drawLineChart(canvas, labels, datasets, opts = {}) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const g = canvas.getContext('2d');
+  g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const pad = { l: 42, r: 14, t: 16, b: 30 };
+  const cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+  let max = opts.max || 0;
+  datasets.forEach(d => d.data.forEach(v => { if (v > max) max = v; }));
+  max = Math.max(max, 5); max = Math.ceil(max / 5) * 5;
+  g.strokeStyle = '#EFE9E0'; g.fillStyle = '#A9A099';
+  g.font = '12px sans-serif'; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.t + ch * i / 4;
+    g.beginPath(); g.moveTo(pad.l, y); g.lineTo(W - pad.r, y); g.stroke();
+    g.textAlign = 'right'; g.fillText(Math.round(max * (1 - i / 4)), pad.l - 8, y + 4);
+  }
+  g.textAlign = 'center';
+  const step = Math.ceil(labels.length / 7);
+  labels.forEach((lb, i) => {
+    if (i % step) return;
+    const x = pad.l + (labels.length > 1 ? cw * i / (labels.length - 1) : cw / 2);
+    g.fillText(lb, x, H - 8);
+  });
+  datasets.forEach(ds => {
+    const pts = ds.data.map((v, i) => [
+      pad.l + (labels.length > 1 ? cw * i / (labels.length - 1) : cw / 2),
+      pad.t + ch * (1 - v / max)]);
+    if (ds.fill) {
+      g.beginPath();
+      pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+      g.lineTo(pts[pts.length - 1][0], pad.t + ch); g.lineTo(pts[0][0], pad.t + ch);
+      g.closePath(); g.fillStyle = ds.fill; g.fill();
+    }
+    g.beginPath(); g.lineWidth = 3; g.strokeStyle = ds.color; g.lineJoin = 'round';
+    pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+    g.stroke();
+    g.fillStyle = ds.color;
+    pts.forEach(p => { g.beginPath(); g.arc(p[0], p[1], 4, 0, 7); g.fill(); });
+  });
+}
