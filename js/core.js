@@ -299,6 +299,26 @@ function speak(text, rate = 0.75) {
   speakDecompose(text);
 }
 
+/* 长文本朗读（用于每日故事）：浏览器原生中文语音整段朗读，自然流畅，不拆单字 */
+function speakStory(text, onDone) {
+  if (App.state.settings.voice_on === '0') { if (onDone) onDone(); return; }
+  if (!window.speechSynthesis) { if (onDone) onDone(); return; }
+  speechSynthesis.cancel();
+  const paras = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  let i = 0;
+  const playNext = () => {
+    if (i >= paras.length) { if (onDone) onDone(); return; }
+    const u = new SpeechSynthesisUtterance(paras[i++]);
+    if (voiceZH) u.voice = voiceZH;
+    u.lang = 'zh-CN'; u.rate = 0.92; u.pitch = voicePitch || 1.1;
+    u.onend = playNext; u.onerror = playNext;
+    speechSynthesis.speak(u);
+  };
+  playNext();
+}
+function stopStory() { if (window.speechSynthesis) speechSynthesis.cancel(); }
+window.speakStory = speakStory; window.stopStory = stopStory;
+
 /* 拆单字逐个播（云夏离线包），用于未命中整句/整词时的兜底 */
 function speakDecompose(text) {
   const chars = Array.from(text).filter(c => /\S/.test(c));

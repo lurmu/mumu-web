@@ -1,0 +1,224 @@
+/* ============ 木木识字 · 每日故事（安徒生童话） ============
+   说明：
+   - 故事均为安徒生（H.C. Andersen）经典童话的中文版本，情节忠实原著，未作随意改写。
+   - 每日按「年内第几天」轮换一篇，保证同一天所有设备看到同一篇。
+   - 朗读使用浏览器原生中文语音整段朗读（speakStory），读完后出现 3 道理解题，巩固记忆。
+*/
+const STORIES = [
+  {
+    title: '丑小鸭',
+    text: `夏天来了，乡间真美。一只母鸭坐在窝里，等着她的小鸭们破壳。
+最后从蛋里钻出来的，是一只又大又灰、样子怪难看的鸭子。大家都笑他："瞧这只丑小鸭！"
+他在鸭群里被啄、被推，连他的兄弟姐妹也嫌弃他。母鸡说："你连下蛋都不会！" 猫说："你连喵喵叫都不会！"
+丑小鸭伤心极了，偷偷逃走了。他来到野鸭居住的沼泽，野鸭们也嘲笑他长得怪。
+冬天来了，天气冷得可怕。丑小鸭在冰湖上拼命游动，才没被冻在冰里。他流浪、挨饿，受尽了苦。
+春天终于到了，太阳暖暖地照着。丑小鸭拍拍翅膀，发现自己竟然飞了起来！他落在一片美丽的湖面上。
+水里游来几只洁白优雅的天鹅。丑小鸭低着头，不敢靠近——他觉得自己太丑了。
+可是，当他把头低向水面，却看见水里映出的，不再是那只灰扑扑的丑小鸭，而是一只雪白的天鹅！
+原来，他本来就是一只天鹅，只是还没长大。
+孩子们跑来喂面包屑，高兴地喊："看！新来的那只天鹅最漂亮！"
+丑小鸭（现在该叫白天鹅了）害羞地低下头，心里满是快乐。`,
+    questions: [
+      { q: '丑小鸭最后变成了什么？', options: ['一只美丽的天鹅', '一只普通的鸭子', '一只公鸡'], answer: 0 },
+      { q: '大家一开始嫌弃丑小鸭，是因为他？', options: ['长得和大家不一样', '偷了别人的东西', '不会游泳'], answer: 0 },
+      { q: '这个故事告诉我们什么道理？', options: ['不要以貌取人，每个人都有自己的光芒', '长得丑就要躲起来', '别人笑你就一定要还手'], answer: 0 }
+    ]
+  },
+  {
+    title: '卖火柴的小女孩',
+    text: `这是一年最后一夜——除夕。天冷极了，下着雪，又快黑了。
+一个小女孩光着脚，在街上走着。她的旧围裙里兜着许多火柴，手里还拿着一把。
+这一整天，谁也没向她买过一根火柴，谁也没给过她一个铜板。
+她不敢回家，因为没赚到一个钱，爸爸一定会打她。而且家里和街上一样冷。
+她在一座房子的墙角坐下来，缩成一团。小手几乎冻僵了。
+"哧！"她擦亮一根火柴。火光里，她看见一个温暖的火炉，多么舒服啊！可火柴一灭，火炉就不见了。
+"哧！"她又擦亮一根。这一次，她看见一只喷香的烤鹅，背上插着刀叉，摇摇摆摆向她走来。
+"哧！"第三根。她看见一棵美丽的圣诞树，上面挂满彩色的画片，向她眨眼。
+"哧！"第四根。她看见了最疼爱她的奶奶，那么温柔，那么慈祥。
+"奶奶！"小女孩叫起来，"带我走吧！"她赶紧擦着一大把火柴，要把奶奶留住。
+奶奶把小女孩抱起来，越飞越高，飞到一个没有寒冷、没有饥饿、也没有痛苦的地方去了。
+第二天清晨，人们发现小女孩坐在墙角，小脸通红，嘴角带着微笑——她已经冻死了，手里还捏着烧过的火柴梗。`,
+    questions: [
+      { q: '这个故事发生在哪一天？', options: ['除夕夜', '中秋节', '大年初一'], answer: 0 },
+      { q: '小女孩每次擦亮火柴，看见了什么？', options: ['温暖美好的幻想', '可怕的怪兽', '下雪的天空'], answer: 0 },
+      { q: '故事的结尾，小女孩怎样了？', options: ['在寒冷中冻死了', '卖完火柴回了家', '中了大奖发财了'], answer: 0 }
+    ]
+  },
+  {
+    title: '海的女儿（小美人鱼）',
+    text: `在深深的海底，住着海王和小人鱼们。海王有六个女儿，最小的那个最美丽，她的皮肤像玫瑰花瓣，眼睛像深蓝色的海水。
+小美人鱼十五岁那年，第一次浮到海面上。她看见一艘大船，船上有一位英俊的王子。忽然起了风暴，船沉了，王子掉进海里。
+小美人鱼拼命把王子托出水面，送到沙滩上，躲在礁石后看他醒来。
+从此，小美人鱼爱上了王子。可是人鱼没有腿，不能上岸。
+她去求海底的女巫。女巫给她一瓶药："喝下去，你的鱼尾会变成双腿。但每走一步，都像踩在刀尖上一样疼。而且，如果王子娶了别人，你第二天清晨就会化成海上的泡沫。"
+小美人鱼用自己最美的嗓音换来了药，喝下后，真的长出了双腿。她走到王子面前，却再也说不出话。
+王子很喜欢她，却以为救自己的是另一位公主，最终娶了那位公主。
+婚礼的夜晚，小美人鱼的姐姐们用长发向女巫换来一把尖刀，悄悄告诉她："今晚把王子刺死，你就能变回人鱼。"
+小美人鱼走进王子的新房，举起刀——可是她太爱王子了，怎么也下不了手。她把刀扔进大海，自己纵身跳进波涛。
+她的身体化成了轻盈的泡沫，升向天空，成了天空的女儿，得到了不灭的灵魂。`,
+    questions: [
+      { q: '小美人鱼为了变成人，付出了什么？', options: ['她美妙的声音', '她的尾巴', '她的眼睛'], answer: 0 },
+      { q: '小美人鱼拼死救起的是谁？', options: ['一位落水的王子', '海底的女巫', '她的姐姐'], answer: 0 },
+      { q: '故事的结尾，小美人鱼变成了什么？', options: ['海上的泡沫，后升为天空的女儿', '一条普通的鱼', '城堡里的公主'], answer: 0 }
+    ]
+  },
+  {
+    title: '拇指姑娘',
+    text: `从前，有一位妇人很想要一个孩子。她去问巫婆，巫婆给她一颗大麦粒。妇人种下它，开出一朵郁金香，花心里坐着一个只有拇指那么大的小女孩——大家叫她拇指姑娘。
+一天夜里，一只癞蛤蟆把拇指姑娘偷走，想让她做自己儿子的媳妇。鱼们咬断睡莲的梗，让叶子载着拇指姑娘漂走，救了她。
+一只金龟子把拇指姑娘叼走，可别的金龟子嫌她丑，金龟子就把她丢下了。拇指姑娘独自在森林里，用草叶做床，喝花蜜过活。
+冬天来了，又冷又饿。一只田鼠收留了她，让她帮着打扫、讲故事。田鼠想让她嫁给邻居鼹鼠，拇指姑娘不喜欢住在永远见不到阳光的地洞里。
+幸好，那只曾被她救过的燕子回来了。燕子用嘴衔着她，飞过山川，来到一个温暖的花之国度。
+那里有一群和拇指姑娘一样小的花儿精灵。花国的国王向她求婚，拇指姑娘答应了，戴上王冠，成了花朵的王后。`,
+    questions: [
+      { q: '拇指姑娘是从什么里面出生的？', options: ['一朵郁金香的花心', '一个鸡蛋', '一颗石头'], answer: 0 },
+      { q: '是谁在冬天带拇指姑娘飞到温暖国度的？', options: ['一只曾被她救过的燕子', '一只猫', '田鼠'], answer: 0 },
+      { q: '拇指姑娘最后成了什么？', options: ['花朵王国的王后', '一位医生', '一只燕子'], answer: 0 }
+    ]
+  },
+  {
+    title: '皇帝的新装',
+    text: `从前有一位皇帝，最爱穿新衣服。他每小时都要换一套，好让别人夸他漂亮。
+有一天，城里来了两个骗子，说他们是织工，能织出世界上最美丽的布。"而且，"他们神神秘秘地说，"这布还有一个奇妙的用处——愚蠢、不称职的人，是看不见它的。"
+皇帝给了他们许多金子，让他们赶紧织布。
+骗子在空空的织机上忙来忙去，其实什么也没织出来。大臣们去看，怕被说成"愚蠢"，都假装看见了美丽的布，连声称赞。
+皇帝亲自来看，心里也害怕："我什么也看不见，难道我愚蠢吗？" 他也不敢说真话，反而说："这布真美！"
+新衣"做好"了，皇帝脱光衣服，穿上这身"看不见的新装"，举行游行大典。
+街上的人都怕别人说自己愚蠢，于是齐声赞叹："皇帝的新装真漂亮！"
+只有一个小孩突然喊起来："可是他什么也没穿呀！"
+大家先是愣住，接着，一个孩子说了真话，人群里也悄悄传开了。可皇帝呢，他只好硬着头皮，把大典举行完毕。`,
+    questions: [
+      { q: '骗子说，这衣服谁会看不见？', options: ['愚蠢或不称职的人', '所有的小孩子', '只有皇帝'], answer: 0 },
+      { q: '最后是谁说出了"他什么也没穿"的真相？', options: ['一个天真的小孩', '皇帝本人', '一位大臣'], answer: 0 },
+      { q: '这个故事讽刺了什么？', options: ['爱虚荣、不敢说真话的虚伪', '勤劳勇敢', '聪明机智'], answer: 0 }
+    ]
+  },
+  {
+    title: '夜莺',
+    text: `在中国，皇帝的花园里有一只夜莺，歌声美极了。路过的人都说："这是我听过最动听的声音！"
+可皇帝自己从没听过。大臣们赶紧去找，终于在树林里找到了那只小小的灰色鸟儿。
+夜莺被请进宫，一开口歌唱，皇帝感动得流下泪来。全城的人都爱上了它的歌声。
+不久，日本天皇送来一份礼物——一只镶满钻石的机械夜莺，上紧发条就能唱同一首歌，闪闪发亮。
+大家都围着头机械鸟转，真正的夜莺悄悄飞回了森林。
+后来，皇帝病了，死神站在他床边。机械夜莺坏了，没人会修。就在这时，窗外的树枝上，真正的夜莺唱起了歌。
+它的歌声那样温柔，死神也听入了迷，慢慢退去。皇帝得救了。
+皇帝要赏赐夜莺，把它留在金笼里。夜莺说："我不能住在笼子里。我愿意每晚飞来看你，在月光下为你歌唱。" 从此，它自由地唱着，做皇帝真正的朋友。`,
+    questions: [
+      { q: '故事里真正的夜莺，原来住在哪里？', options: ['皇帝花园的树林里', '日本送来的礼盒里', '一个金笼子里'], answer: 0 },
+      { q: '后来代替真夜莺、会唱歌的是什么？', options: ['一只机械夜莺', '一面镜子', '一只猫'], answer: 0 },
+      { q: '是谁在皇帝病重时唱走了死神？', options: ['真正的夜莺', '机械夜莺', '大臣们'], answer: 0 }
+    ]
+  },
+  {
+    title: '坚定的锡兵',
+    text: `从前有二十五个锡做的士兵，都是用同一把旧锡勺熔出来的。最后一个锡兵做出来时，锡不够了，所以他只有一条腿。
+锡兵们排成一排，神气极了。他们望着对面桌上一个纸做的、踮着脚尖跳舞的小姑娘——她也是一条腿站着。独腿锡兵一下子爱上了她。
+夜里，调皮的小孩把独腿锡兵放到窗外。他掉在街上，经历了一整夜的冒险：被纸船载着漂过下水道，又落进大鱼肚里，最后被厨师剖鱼时发现了，又回到了原来的房间。
+可小姑娘还在对面桌上。
+有一天，不知是谁，把独腿锡兵扔进了火炉。火焰舔着他，他的身体渐渐熔化，但他始终坚定地站着，枪扛在肩上，眼睛望着心爱的小姑娘。
+风把纸做的小姑娘吹进了火炉，飞到锡兵身边。
+第二天，女仆倒炉灰时，发现锡兵化成了一颗小小的、心形的锡块；而小姑娘，只剩下那颗亮晶晶的锡心。`,
+    questions: [
+      { q: '这个锡兵和其他锡兵有什么不一样？', options: ['他只有一条腿', '他是最高大的', '他会开口说话'], answer: 0 },
+      { q: '锡兵一直默默地爱着谁？', options: ['纸做的舞蹈小姑娘', '锡做的公主', '一只小猫'], answer: 0 },
+      { q: '故事表现了锡兵怎样的品质？', options: ['无论经历什么都很坚定', '懒惰怕事', '见风使舵'], answer: 0 }
+    ]
+  }
+];
+
+/* 年内第几天 → 决定今天讲哪一篇（同天所有设备一致） */
+function storyDayIndex() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000) % STORIES.length;
+}
+
+function weekdayCN(d) {
+  return ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
+}
+
+function loadStory() {
+  const root = document.getElementById('view-story');
+  if (!root) return;
+  const s = STORIES[storyDayIndex()];
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${weekdayCN(now)}`;
+
+  const paras = s.text.split('\n').map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+
+  root.innerHTML = `
+    <div class="card story-card-wrap">
+      <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
+      <h3 class="story-title">《${esc(s.title)}》</h3>
+      <div class="story-body" id="storyBody">${paras}</div>
+      <div class="story-actions">
+        <button class="btn btn-primary btn-xl" id="btnReadStory">▶ 朗读故事</button>
+      </div>
+      <div class="story-quiz" id="storyQuiz" style="display:none"></div>
+    </div>`;
+
+  const btn = document.getElementById('btnReadStory');
+  let reading = false;
+  btn.onclick = () => {
+    if (!reading) {
+      reading = true;
+      btn.textContent = '⏹ 停止朗读';
+      btn.classList.add('reading');
+      speakStory(s.text, () => {
+        reading = false;
+        btn.textContent = '▶ 再听一遍';
+        btn.classList.remove('reading');
+        revealQuiz(s);
+      });
+    } else {
+      stopStory();
+      reading = false;
+      btn.textContent = '▶ 再听一遍';
+      btn.classList.remove('reading');
+      revealQuiz(s);
+    }
+  };
+}
+
+function revealQuiz(s) {
+  const qbox = document.getElementById('storyQuiz');
+  if (!qbox) return;
+  qbox.style.display = 'block';
+  qbox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  qbox.innerHTML = `<div class="quiz-head">🌟 故事读完了，来回答 3 个小问题，看看你记住了没有～</div>`;
+  let done = 0;
+  s.questions.forEach((item, qi) => {
+    const qel = document.createElement('div');
+    qel.className = 'quiz-q';
+    qel.innerHTML = `<div class="quiz-qtext">${qi + 1}. ${esc(item.q)}</div>`;
+    item.options.forEach((opt, oi) => {
+      const b = document.createElement('button');
+      b.className = 'quiz-opt';
+      b.textContent = opt;
+      b.onclick = () => {
+        if (qel.classList.contains('answered')) return;
+        qel.classList.add('answered');
+        const opts = qel.querySelectorAll('.quiz-opt');
+        opts.forEach((o, i) => {
+          o.disabled = true;
+          if (i === item.answer) o.classList.add('correct');
+          if (i === oi && oi !== item.answer) o.classList.add('wrong');
+        });
+        if (oi === item.answer) {
+          qel.insertAdjacentHTML('beforeend', `<div class="quiz-fb ok">✅ 答对啦，真棒！</div>`);
+        } else {
+          qel.insertAdjacentHTML('beforeend', `<div class="quiz-fb no">❌ 正确答案是：${esc(item.options[item.answer])}</div>`);
+        }
+        done++;
+        if (done === s.questions.length) {
+          qbox.insertAdjacentHTML('beforeend', `<div class="quiz-done">🎉 全部完成！你认真听故事的样子最可爱啦～</div>`);
+          if (window.confetti) confetti(50);
+        }
+      };
+      qel.appendChild(b);
+    });
+    qbox.appendChild(qel);
+  });
+}
+
+VIEW_INIT.story = loadStory;
