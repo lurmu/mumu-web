@@ -302,14 +302,62 @@ function speak(text, rate = 0.75) {
 /* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
    支持 暂停 / 继续 / 重读，绝不退回系统机器音（保证全站只有这一种童声）。
    返回控制器：{ start, pause, resume, restart, stop, isPlaying, isPaused, isDone } */
+/* ---------- 每日故事：整句音频包（edge-tts 云夏音色，与词库发音一致） ---------- */
+let STORY_SENTENCE_MAP = null;              // 句子 -> 文件名（audio/stories/）
+let STORY_SENTENCE_LOADING = null;
+function loadStorySentences() {
+  if (STORY_SENTENCE_MAP) return Promise.resolve(STORY_SENTENCE_MAP);
+  if (STORY_SENTENCE_LOADING) return STORY_SENTENCE_LOADING;
+  STORY_SENTENCE_LOADING = fetch('audio/stories/manifest.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : ({}))
+    .then(m => { STORY_SENTENCE_MAP = m || {}; return STORY_SENTENCE_MAP; })
+    .catch(() => { STORY_SENTENCE_MAP = {}; return STORY_SENTENCE_MAP; });
+  return STORY_SENTENCE_LOADING;
+}
+
+/* 每日故事整句播放器：整句优先（natural）→ 整词贪心 → 单字兜底。
+   返回控制器：{ start, pause, resume, restart, stop, isPlaying, isPaused, isDone } */
 function makeStoryPlayer(text, onDone) {
-  const units = Array.from(String(text || '')).filter(c => c !== ' ' && c !== '\t' && c !== '\r'); // 去空白，保留标点与换行（用于停顿）
+  const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
+  const SENT_END = /[。！？…\n\r]/;            // 句子结束边界（与 Python 生成端一致）
+  const MAX_WORD_LEN = 6;                        // 词库最长常用词长度（贪心匹配整词，朗读更自然）
+  // 整句优先：按句末标点/换行切句，句子在音频包则整句播；否则整词贪心；再否则单字
+  function tokenizeStory(txt) {
+    const units = [];
+    // 先按句切分（与生成端 re.split(r"(?<=[。！？…\n])") 等价）
+    let cur = '';
+    for (const ch of txt) {
+      cur += ch;
+      if (SENT_END.test(ch)) { units.push(cur); cur = ''; }
+    }
+    if (cur) units.push(cur);
+    // 对每个句子：命中整句包 → 保留整句；否则拆成整词/单字
+    const out = [];
+    for (const sent of units) {
+      if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[sent]) { out.push(sent); continue; }
+      const chars = Array.from(sent);
+      let i = 0;
+      while (i < chars.length) {
+        const ch = chars[i];
+        if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }  // 去空白
+        if (PUNCT.test(ch)) { out.push(ch); i++; continue; }               // 标点：单独保留
+        let matched = false;
+        const maxLen = Math.min(MAX_WORD_LEN, chars.length - i);
+        for (let L = maxLen; L >= 2; L--) {                                // 从长到短尝试整词
+          const w = chars.slice(i, i + L).join('');
+          if (AUDIO_MAP && AUDIO_MAP[w]) { out.push(w); i += L; matched = true; break; }
+        }
+        if (!matched) { out.push(ch); i++; }                               // 无整词 → 单字兜底
+      }
+    }
+    return out;
+  }
+  const units = tokenizeStory(String(text || ''));
   let cursor = 0;                                // 下一个待播放单位下标
   let phase = 'idle';                            // idle | playing | paused | done | stopped
   let curAudio = null;
   let token = 0;                                 // 每次 restart/stop 自增，作废旧的异步链
-  const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
-  const STEP_GAP = 90;                           // 字与字之间的自然间隔(ms)，避免连读过快
+  const STEP_GAP = 90;                           // 词/字之间的自然间隔(ms)，避免连读过快
   function punctPause(ch) {                      // 按标点类型分级停顿，贴近文章朗读语速
     if (ch === '\n' || ch === '\r') return 680; // 段落换行：长停顿
     if (/[，、；：]/.test(ch)) return 220;        // 句中轻停顿（逗号/顿号/分号/冒号）
@@ -318,8 +366,10 @@ function makeStoryPlayer(text, onDone) {
   }
 
   function audioFor(ch) {
-    if (!AUDIO_MAP || !AUDIO_MAP[ch]) return null;
-    const rel = 'audio/' + AUDIO_MAP[ch];
+    let rel = null;
+    if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) rel = 'audio/stories/' + STORY_SENTENCE_MAP[ch];
+    else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
+    if (!rel) return null;
     const a = new Audio();
     if (_audioBlobs && _audioBlobs.has(rel)) {
       try { a.src = URL.createObjectURL(_audioBlobs.get(rel)); } catch (e) {}
@@ -362,7 +412,8 @@ function makeStoryPlayer(text, onDone) {
       await playOne(a);
       if (myToken !== token) return;
       cursor++;
-      await delay(STEP_GAP);                      // 字间自然间隔，更贴近朗读语速
+      // 整句音频（含句末标点/换行）自带自然停顿 → 不再加 STEP_GAP；词/字间才加自然间隔
+      if (!(STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch])) await delay(STEP_GAP);
     }
     if (myToken === token) {
       phase = 'done';

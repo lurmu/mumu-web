@@ -2,8 +2,8 @@
    说明：
    - 故事均为安徒生（H.C. Andersen）经典童话的中文版本，情节忠实原著，未作随意改写。
    - 默认按「年内第几天」推荐当日一篇，同时支持在 7 篇中自由选择任意一篇朗读。
-   - 朗读使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放（makeStoryPlayer），
-     支持 暂停 / 继续 / 重读；每篇完整读完会累计「阅读次数」（按当前小朋友账号存本地）。
+   - 朗读使用与汉字发音完全一致的「微软·云夏 儿童音」整句音频包（audio/stories/，edge-tts 预生成），
+     句子整句播放自然连贯；未覆盖句子退回整词/单字。支持 暂停 / 继续 / 重读；每篇完整读完会累计「阅读次数」（按当前小朋友账号存本地）。
    - 读完后出现 3 道理解题，巩固记忆。
 */
 const STORIES = [
@@ -224,6 +224,7 @@ function loadStory() {
 
     async function ensureAudio() {
       if (!AUDIO_MAP) await loadAudioMap();
+      if (!STORY_SENTENCE_MAP) await loadStorySentences();
       return AUDIO_MAP && Object.keys(AUDIO_MAP).length > 0;
     }
 
