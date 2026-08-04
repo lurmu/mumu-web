@@ -1,9 +1,10 @@
 /* ============ 木木识字 · 每日故事（安徒生童话） ============
    说明：
    - 故事均为安徒生（H.C. Andersen）经典童话的中文版本，情节忠实原著，未作随意改写。
-   - 每日按「年内第几天」轮换一篇，保证同一天所有设备看到同一篇。
+   - 默认按「年内第几天」推荐当日一篇，同时支持在 7 篇中自由选择任意一篇朗读。
    - 朗读使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放（makeStoryPlayer），
-     支持 暂停 / 继续 / 重读，读完后出现 3 道理解题，巩固记忆。
+     支持 暂停 / 继续 / 重读；每篇完整读完会累计「阅读次数」（按当前小朋友账号存本地）。
+   - 读完后出现 3 道理解题，巩固记忆。
 */
 const STORIES = [
   {
@@ -127,7 +128,23 @@ const STORIES = [
   }
 ];
 
-/* 年内第几天 → 决定今天讲哪一篇（同天所有设备一致） */
+/* ---------- 阅读次数（按当前小朋友账号隔离，存本地 localStorage） ---------- */
+function storyReadKey() {
+  const c = (typeof Account !== 'undefined' && Account.current && Account.current());
+  const id = (c && (c.id || c.name)) || 'default';
+  return 'mumu_story_reads_' + id;
+}
+function getReads() {
+  try { return JSON.parse(localStorage.getItem(storyReadKey()) || '{}'); } catch (e) { return {}; }
+}
+function bumpRead(idx) {
+  const r = getReads();
+  r[idx] = (r[idx] || 0) + 1;
+  try { localStorage.setItem(storyReadKey(), JSON.stringify(r)); } catch (e) {}
+  return r[idx];
+}
+
+/* 年内第几天 → 决定今天推荐哪一篇 */
 function storyDayIndex() {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 0);
@@ -141,15 +158,43 @@ function weekdayCN(d) {
 function loadStory() {
   const root = document.getElementById('view-story');
   if (!root) return;
-  const s = STORIES[storyDayIndex()];
   const now = new Date();
   const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${weekdayCN(now)}`;
+  const todayIdx = storyDayIndex();
+  let currentIdx = todayIdx;
+  let player = null;
 
-  const paras = s.text.split('\n').map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+  const reads = getReads();
+  const pickerHtml = STORIES.map((st, i) => `
+    <button class="story-chip${i === currentIdx ? ' active' : ''}" data-idx="${i}">
+      <span class="chip-title">${esc(st.title)}</span>
+      <span class="chip-reads">📖 ${reads[i] || 0} 次${i === todayIdx ? ' · 今日' : ''}</span>
+    </button>`).join('');
 
   root.innerHTML = `
     <div class="card story-card-wrap">
       <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
+      <div class="story-picker" id="storyPicker">${pickerHtml}</div>
+      <div id="storyReader"></div>
+      <div class="story-quiz" id="storyQuiz" style="display:none"></div>
+    </div>`;
+
+  const readerEl = document.getElementById('storyReader');
+  const quizEl = document.getElementById('storyQuiz');
+  const pickerEl = document.getElementById('storyPicker');
+
+  function refreshChip(idx) {
+    const chip = pickerEl.querySelector(`.story-chip[data-idx="${idx}"] .chip-reads`);
+    if (chip) chip.textContent = `📖 ${getReads()[idx] || 0} 次${idx === todayIdx ? ' · 今日' : ''}`;
+  }
+
+  function renderReader(idx) {
+    const s = STORIES[idx];
+    const paras = s.text.split('\n').map(p => p.trim()).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join('');
+    quizEl.style.display = 'none';
+    quizEl.innerHTML = '';
+    if (player) { player.stop(); player = null; }
+    readerEl.innerHTML = `
       <h3 class="story-title">《${esc(s.title)}》</h3>
       <div class="story-body" id="storyBody">${paras}</div>
       <div class="story-actions" id="storyActions">
@@ -157,84 +202,74 @@ function loadStory() {
         <button class="btn btn-xl" id="btnPauseStory" style="display:none">⏸ 暂停</button>
         <button class="btn btn-xl" id="btnReplayStory" style="display:none">🔄 重读</button>
       </div>
-      <div class="story-status" id="storyStatus"></div>
-      <div class="story-quiz" id="storyQuiz" style="display:none"></div>
-    </div>`;
+      <div class="story-status" id="storyStatus"></div>`;
 
-  const btnPlay = document.getElementById('btnPlayStory');
-  const btnPause = document.getElementById('btnPauseStory');
-  const btnReplay = document.getElementById('btnReplayStory');
-  const status = document.getElementById('storyStatus');
+    const btnPlay = document.getElementById('btnPlayStory');
+    const btnPause = document.getElementById('btnPauseStory');
+    const btnReplay = document.getElementById('btnReplayStory');
+    const status = document.getElementById('storyStatus');
 
-  let player = null;
-  let finished = false;
-
-  function setButtons(state) {
-    if (state === 'idle') {
-      btnPlay.textContent = '▶ 朗读故事';
-      btnPlay.style.display = '';
-      btnPause.style.display = 'none';
-      btnReplay.style.display = 'none';
-    } else if (state === 'playing') {
-      btnPlay.style.display = 'none';
-      btnPause.style.display = '';
-      btnPause.textContent = '⏸ 暂停';
-      btnReplay.style.display = '';
-    } else if (state === 'paused') {
-      btnPause.textContent = '▶ 继续';
-      btnPlay.style.display = 'none';
-      btnReplay.style.display = '';
-    } else if (state === 'done') {
-      btnPlay.style.display = '';
-      btnPlay.textContent = '▶ 再听一遍';
-      btnPause.style.display = 'none';
-      btnReplay.style.display = '';
+    function setButtons(state) {
+      if (state === 'idle') {
+        btnPlay.textContent = '▶ 朗读故事'; btnPlay.style.display = '';
+        btnPause.style.display = 'none'; btnReplay.style.display = 'none';
+      } else if (state === 'playing') {
+        btnPlay.style.display = 'none'; btnPause.style.display = ''; btnPause.textContent = '⏸ 暂停'; btnReplay.style.display = '';
+      } else if (state === 'paused') {
+        btnPause.textContent = '▶ 继续'; btnPlay.style.display = 'none'; btnReplay.style.display = '';
+      } else if (state === 'done') {
+        btnPlay.style.display = ''; btnPlay.textContent = '▶ 再听一遍'; btnPause.style.display = 'none'; btnReplay.style.display = '';
+      }
     }
-  }
 
-  async function ensureAudio() {
-    if (!AUDIO_MAP) await loadAudioMap();
-    return AUDIO_MAP && Object.keys(AUDIO_MAP).length > 0;
-  }
+    async function ensureAudio() {
+      if (!AUDIO_MAP) await loadAudioMap();
+      return AUDIO_MAP && Object.keys(AUDIO_MAP).length > 0;
+    }
 
-  function newPlayer() {
-    if (player) player.stop();
-    finished = false;
-    setButtons('playing');
-    status.textContent = '🔊 正在用儿童音朗读…';
-    player = makeStoryPlayer(s.text, () => {
-      finished = true;
-      setButtons('done');
-      status.textContent = '✅ 读完了，来回答下面的小问题吧～';
-      revealQuiz(s);
-    });
-    player.start();
-  }
-
-  btnPlay.onclick = async () => {
-    if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
-    if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
-    newPlayer();
-  };
-
-  btnPause.onclick = () => {
-    if (!player) return;
-    if (player.isPlaying) {
-      player.pause();
-      setButtons('paused');
-      status.textContent = '⏸ 已暂停';
-    } else if (player.isPaused) {
-      player.resume();
+    function newPlayer() {
+      if (player) player.stop();
       setButtons('playing');
-      status.textContent = '🔊 继续朗读…';
+      status.textContent = '🔊 正在用儿童音朗读…';
+      player = makeStoryPlayer(s.text, () => {
+        setButtons('done');
+        const n = bumpRead(idx);
+        refreshChip(idx);
+        status.textContent = `✅ 读完啦，这是你第 ${n} 次读《${s.title}》～`;
+        revealQuiz(s);
+      });
+      player.start();
     }
-  };
 
-  btnReplay.onclick = async () => {
-    if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
-    if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
-    newPlayer();
-  };
+    btnPlay.onclick = async () => {
+      if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
+      if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
+      newPlayer();
+    };
+    btnPause.onclick = () => {
+      if (!player) return;
+      if (player.isPlaying) { player.pause(); setButtons('paused'); status.textContent = '⏸ 已暂停'; }
+      else if (player.isPaused) { player.resume(); setButtons('playing'); status.textContent = '🔊 继续朗读…'; }
+    };
+    btnReplay.onclick = async () => {
+      if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
+      if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
+      newPlayer();
+    };
+  }
+
+  // 点击切换故事（事件委托，切换时停止当前朗读并刷新阅读区）
+  pickerEl.addEventListener('click', e => {
+    const chip = e.target.closest('.story-chip');
+    if (!chip) return;
+    const idx = Number(chip.dataset.idx);
+    if (idx === currentIdx) return;
+    currentIdx = idx;
+    pickerEl.querySelectorAll('.story-chip').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === idx));
+    renderReader(idx);
+  });
+
+  renderReader(currentIdx);
 }
 
 function revealQuiz(s) {
