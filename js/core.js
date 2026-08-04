@@ -299,25 +299,106 @@ function speak(text, rate = 0.75) {
   speakDecompose(text);
 }
 
-/* 长文本朗读（用于每日故事）：浏览器原生中文语音整段朗读，自然流畅，不拆单字 */
-function speakStory(text, onDone) {
-  if (App.state.settings.voice_on === '0') { if (onDone) onDone(); return; }
-  if (!window.speechSynthesis) { if (onDone) onDone(); return; }
-  speechSynthesis.cancel();
-  const paras = String(text || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
-  let i = 0;
-  const playNext = () => {
-    if (i >= paras.length) { if (onDone) onDone(); return; }
-    const u = new SpeechSynthesisUtterance(paras[i++]);
-    if (voiceZH) u.voice = voiceZH;
-    u.lang = 'zh-CN'; u.rate = 0.92; u.pitch = voicePitch || 1.1;
-    u.onend = playNext; u.onerror = playNext;
-    speechSynthesis.speak(u);
+/* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
+   支持 暂停 / 继续 / 重读，绝不退回系统机器音（保证全站只有这一种童声）。
+   返回控制器：{ start, pause, resume, restart, stop, isPlaying, isPaused, isDone } */
+function makeStoryPlayer(text, onDone) {
+  const units = Array.from(String(text || '')).filter(c => /\S/.test(c)); // 去掉空白，保留标点（标点用于停顿）
+  let cursor = 0;                                // 下一个待播放单位下标
+  let phase = 'idle';                            // idle | playing | paused | done | stopped
+  let curAudio = null;
+  let token = 0;                                 // 每次 restart/stop 自增，作废旧的异步链
+  const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
+
+  function audioFor(ch) {
+    if (!AUDIO_MAP || !AUDIO_MAP[ch]) return null;
+    const rel = 'audio/' + AUDIO_MAP[ch];
+    const a = new Audio();
+    if (_audioBlobs && _audioBlobs.has(rel)) {
+      try { a.src = URL.createObjectURL(_audioBlobs.get(rel)); } catch (e) {}
+    } else if (AUDIO_MODE === 'raw') {
+      a.src = rel;
+    } else {
+      return null;
+    }
+    return a;
+  }
+
+  function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
+
+  function playOne(a) {
+    return new Promise(resolve => {
+      let settled = false;
+      const fin = r => { if (!settled) { settled = true; resolve(r); } };
+      a.onended = () => fin('end');
+      a.onerror = () => fin('err');
+      curAudio = a;
+      const p = a.play();
+      if (p && p.catch) p.catch(() => fin('err'));
+    });
+  }
+
+  async function run(myToken) {
+    phase = 'playing';
+    while (cursor < units.length) {
+      if (myToken !== token) return;             // 已被 restart/stop 作废
+      if (phase === 'paused') return;            // 挂起，等待 resume 唤醒
+      const ch = units[cursor];
+      if (PUNCT.test(ch)) {                       // 标点：停顿一下，不发声
+        cursor++;
+        await delay(320);
+        continue;
+      }
+      const a = audioFor(ch);                     // 无音频的字（如生僻字）静默跳过
+      if (!a) { cursor++; continue; }
+      curAudio = a;
+      await playOne(a);
+      if (myToken !== token) return;
+      cursor++;
+    }
+    if (myToken === token) {
+      phase = 'done';
+      curAudio = null;
+      if (onDone) onDone();
+    }
+  }
+
+  function start() { token++; cursor = 0; run(token); }
+  function pause() {
+    if (phase !== 'playing') return false;
+    phase = 'paused';
+    if (curAudio) { try { curAudio.pause(); } catch (e) {} }
+    return true;
+  }
+  function resume() {
+    if (phase !== 'paused') return false;
+    // 当前字仍停在暂停中 → 继续播它；否则（如停在标点延迟）从 cursor 重新跑
+    if (curAudio && curAudio.currentTime > 0 && !curAudio.ended) {
+      phase = 'playing';
+      const p = curAudio.play();
+      if (p && p.catch) p.catch(() => {});
+      return true;
+    }
+    const t = ++token;
+    run(t);
+    return true;
+  }
+  function restart() { stop(); start(); }
+  function stop() {
+    phase = 'stopped';
+    token++;
+    if (curAudio) { try { curAudio.pause(); } catch (e) {} }
+    curAudio = null;
+  }
+
+  return {
+    start, pause, resume, restart, stop,
+    get isPlaying() { return phase === 'playing'; },
+    get isPaused() { return phase === 'paused'; },
+    get isDone() { return phase === 'done'; }
   };
-  playNext();
 }
-function stopStory() { if (window.speechSynthesis) speechSynthesis.cancel(); }
-window.speakStory = speakStory; window.stopStory = stopStory;
+window.makeStoryPlayer = makeStoryPlayer;
 
 /* 拆单字逐个播（云夏离线包），用于未命中整句/整词时的兜底 */
 function speakDecompose(text) {

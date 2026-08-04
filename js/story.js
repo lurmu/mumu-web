@@ -2,7 +2,8 @@
    说明：
    - 故事均为安徒生（H.C. Andersen）经典童话的中文版本，情节忠实原著，未作随意改写。
    - 每日按「年内第几天」轮换一篇，保证同一天所有设备看到同一篇。
-   - 朗读使用浏览器原生中文语音整段朗读（speakStory），读完后出现 3 道理解题，巩固记忆。
+   - 朗读使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放（makeStoryPlayer），
+     支持 暂停 / 继续 / 重读，读完后出现 3 道理解题，巩固记忆。
 */
 const STORIES = [
   {
@@ -151,32 +152,88 @@ function loadStory() {
       <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
       <h3 class="story-title">《${esc(s.title)}》</h3>
       <div class="story-body" id="storyBody">${paras}</div>
-      <div class="story-actions">
-        <button class="btn btn-primary btn-xl" id="btnReadStory">▶ 朗读故事</button>
+      <div class="story-actions" id="storyActions">
+        <button class="btn btn-primary btn-xl" id="btnPlayStory">▶ 朗读故事</button>
+        <button class="btn btn-xl" id="btnPauseStory" style="display:none">⏸ 暂停</button>
+        <button class="btn btn-xl" id="btnReplayStory" style="display:none">🔄 重读</button>
       </div>
+      <div class="story-status" id="storyStatus"></div>
       <div class="story-quiz" id="storyQuiz" style="display:none"></div>
     </div>`;
 
-  const btn = document.getElementById('btnReadStory');
-  let reading = false;
-  btn.onclick = () => {
-    if (!reading) {
-      reading = true;
-      btn.textContent = '⏹ 停止朗读';
-      btn.classList.add('reading');
-      speakStory(s.text, () => {
-        reading = false;
-        btn.textContent = '▶ 再听一遍';
-        btn.classList.remove('reading');
-        revealQuiz(s);
-      });
-    } else {
-      stopStory();
-      reading = false;
-      btn.textContent = '▶ 再听一遍';
-      btn.classList.remove('reading');
-      revealQuiz(s);
+  const btnPlay = document.getElementById('btnPlayStory');
+  const btnPause = document.getElementById('btnPauseStory');
+  const btnReplay = document.getElementById('btnReplayStory');
+  const status = document.getElementById('storyStatus');
+
+  let player = null;
+  let finished = false;
+
+  function setButtons(state) {
+    if (state === 'idle') {
+      btnPlay.textContent = '▶ 朗读故事';
+      btnPlay.style.display = '';
+      btnPause.style.display = 'none';
+      btnReplay.style.display = 'none';
+    } else if (state === 'playing') {
+      btnPlay.style.display = 'none';
+      btnPause.style.display = '';
+      btnPause.textContent = '⏸ 暂停';
+      btnReplay.style.display = '';
+    } else if (state === 'paused') {
+      btnPause.textContent = '▶ 继续';
+      btnPlay.style.display = 'none';
+      btnReplay.style.display = '';
+    } else if (state === 'done') {
+      btnPlay.style.display = '';
+      btnPlay.textContent = '▶ 再听一遍';
+      btnPause.style.display = 'none';
+      btnReplay.style.display = '';
     }
+  }
+
+  async function ensureAudio() {
+    if (!AUDIO_MAP) await loadAudioMap();
+    return AUDIO_MAP && Object.keys(AUDIO_MAP).length > 0;
+  }
+
+  function newPlayer() {
+    if (player) player.stop();
+    finished = false;
+    setButtons('playing');
+    status.textContent = '🔊 正在用儿童音朗读…';
+    player = makeStoryPlayer(s.text, () => {
+      finished = true;
+      setButtons('done');
+      status.textContent = '✅ 读完了，来回答下面的小问题吧～';
+      revealQuiz(s);
+    });
+    player.start();
+  }
+
+  btnPlay.onclick = async () => {
+    if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
+    if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
+    newPlayer();
+  };
+
+  btnPause.onclick = () => {
+    if (!player) return;
+    if (player.isPlaying) {
+      player.pause();
+      setButtons('paused');
+      status.textContent = '⏸ 已暂停';
+    } else if (player.isPaused) {
+      player.resume();
+      setButtons('playing');
+      status.textContent = '🔊 继续朗读…';
+    }
+  };
+
+  btnReplay.onclick = async () => {
+    if (App.state.settings && App.state.settings.voice_on === '0') { toast('语音已关闭，无法朗读'); return; }
+    if (!(await ensureAudio())) { toast('音频包未加载，请刷新页面重试'); return; }
+    newPlayer();
   };
 }
 
