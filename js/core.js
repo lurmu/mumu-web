@@ -303,12 +303,19 @@ function speak(text, rate = 0.75) {
    支持 暂停 / 继续 / 重读，绝不退回系统机器音（保证全站只有这一种童声）。
    返回控制器：{ start, pause, resume, restart, stop, isPlaying, isPaused, isDone } */
 function makeStoryPlayer(text, onDone) {
-  const units = Array.from(String(text || '')).filter(c => /\S/.test(c)); // 去掉空白，保留标点（标点用于停顿）
+  const units = Array.from(String(text || '')).filter(c => c !== ' ' && c !== '\t' && c !== '\r'); // 去空白，保留标点与换行（用于停顿）
   let cursor = 0;                                // 下一个待播放单位下标
   let phase = 'idle';                            // idle | playing | paused | done | stopped
   let curAudio = null;
   let token = 0;                                 // 每次 restart/stop 自增，作废旧的异步链
   const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
+  const STEP_GAP = 90;                           // 字与字之间的自然间隔(ms)，避免连读过快
+  function punctPause(ch) {                      // 按标点类型分级停顿，贴近文章朗读语速
+    if (ch === '\n' || ch === '\r') return 680; // 段落换行：长停顿
+    if (/[，、；：]/.test(ch)) return 220;        // 句中轻停顿（逗号/顿号/分号/冒号）
+    if (/[。！？…—]/.test(ch)) return 520;        // 句末长停顿（句号/叹号/问号/省略号/破折号）
+    return 200;
+  }
 
   function audioFor(ch) {
     if (!AUDIO_MAP || !AUDIO_MAP[ch]) return null;
@@ -344,9 +351,9 @@ function makeStoryPlayer(text, onDone) {
       if (myToken !== token) return;             // 已被 restart/stop 作废
       if (phase === 'paused') return;            // 挂起，等待 resume 唤醒
       const ch = units[cursor];
-      if (PUNCT.test(ch)) {                       // 标点：停顿一下，不发声
+      if (PUNCT.test(ch)) {                       // 标点：分级停顿，不发声
         cursor++;
-        await delay(320);
+        await delay(punctPause(ch));
         continue;
       }
       const a = audioFor(ch);                     // 无音频的字（如生僻字）静默跳过
@@ -355,6 +362,7 @@ function makeStoryPlayer(text, onDone) {
       await playOne(a);
       if (myToken !== token) return;
       cursor++;
+      await delay(STEP_GAP);                      // 字间自然间隔，更贴近朗读语速
     }
     if (myToken === token) {
       phase = 'done';
