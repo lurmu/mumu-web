@@ -182,6 +182,7 @@ function loadStory() {
   const root = document.getElementById('view-story');
   // 学习页内嵌模式：优先渲染到 #storyBody（三合一），无则用独立视图 #view-story
   const host = document.getElementById('storyBody') || root;
+  mergeStoryExtra();   // 兜底：若加载顺序问题导致扩充库未合并，此刻补齐
   if (!host) return;
   const now = new Date();
   const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${weekdayCN(now)}`;
@@ -395,7 +396,14 @@ function revealQuiz(s) {
 
 VIEW_INIT.story = loadStory;
 
-/* ---------- 合并扩充故事库（story-data.js，按 window.STORY_EXTRA 加载） ---------- */
-if (window.STORY_EXTRA && Array.isArray(window.STORY_EXTRA)) {
-  STORIES.push(...window.STORY_EXTRA);
+/* ---------- 合并扩充故事库（story-data.js，按 window.STORY_EXTRA 加载） ----------
+   幂等：已合并则跳过；若加载顺序导致当时 STORY_EXTRA 未就绪，loadStory 入口会再补一次。 */
+let _storyExtraMerged = false;
+function mergeStoryExtra() {
+  if (_storyExtraMerged) return;
+  if (window.STORY_EXTRA && Array.isArray(window.STORY_EXTRA)) {
+    STORIES.push(...window.STORY_EXTRA);
+    _storyExtraMerged = true;
+  }
 }
+mergeStoryExtra();
