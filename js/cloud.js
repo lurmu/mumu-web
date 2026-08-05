@@ -183,7 +183,21 @@ const Cloud = (function () {
     const local = Account.list().slice();
     const taken = new Set();
     for (const a of local) {
-      if (a.cloud_id) { taken.add(a.cloud_id); continue; }
+      if (a.cloud_id) {
+        taken.add(a.cloud_id);
+        // 本地已有 cloud_id 但云端查不到（例如从旧后端迁移、或换了云端账号）：
+        // 用同一个 id 把本地整库补传上去，保证进度不丢、多端 id 对齐。
+        if (!cloud.find(c => c.id === a.cloud_id)) {
+          try {
+            const blob = (await Db.idbGet(DB_PREFIX + a.cloud_id)) || new Uint8Array(0);
+            if (blob.length) {
+              await pushBlob(a.cloud_id, blob, { name: a.name, avatar: a.avatar, pin: a.pin || '' });
+              a.last_synced_at = new Date().toISOString();
+            }
+          } catch (e) { console.warn('迁移本地档案到云端失败：', e); }
+        }
+        continue;
+      }
       let c = cloud.find(c => !taken.has(c.id) && c.name === a.name && c.avatar === a.avatar);
       if (!c) {
         const blob = await Db.idbGet(DB_PREFIX + a.id) || new Uint8Array(0);
