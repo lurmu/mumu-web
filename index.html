@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20260805s">
-<link rel="stylesheet" href="css/clay.css?v=20260805s">
+<link rel="stylesheet" href="css/style.css?v=20260805t">
+<link rel="stylesheet" href="css/clay.css?v=20260805t">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><circle cx='24' cy='26' r='15' fill='%239AD9AE' stroke='%234FA876' stroke-width='3'/><path d='M24 11 V6' stroke='%236B4A2B' stroke-width='3' stroke-linecap='round'/><path d='M24 9 C20 6 15 7 14 11 C19 12 23 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><path d='M24 9 C28 6 33 7 34 11 C29 12 25 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><circle cx='19' cy='25' r='2.4' fill='%233A322C'/><circle cx='29' cy='25' r='2.4' fill='%233A322C'/><circle cx='15.5' cy='29' r='2.2' fill='%23FFB3C7'/><circle cx='32.5' cy='29' r='2.2' fill='%23FFB3C7'/><path d='M20 30 C22 33 26 33 28 30' stroke='%233A322C' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>">
 </head>
 <body data-theme="macaron">
@@ -238,9 +238,31 @@
         <div class="dash-coaster-box"><svg viewBox="0 0 320 120" preserveAspectRatio="none"><defs><linearGradient id="dashCoast" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7BD3B6"/><stop offset=".5" stop-color="#F9E076"/><stop offset="1" stop-color="#FFB88C"/></linearGradient></defs><path id="dashTrack" d="M10 100 Q60 30 110 80 T210 60 Q260 30 310 90" fill="none" stroke="url(#dashCoast)" stroke-width="7" stroke-linecap="round"/><g id="dashCar"><circle cx="0" cy="0" r="11" fill="#FFB88C" stroke="#e09a63" stroke-width="2"/><circle cx="-3" cy="-2" r="2.4" fill="#fff"/><circle cx="3" cy="-2" r="2.4" fill="#fff"/><path d="M-4 3 Q0 6 4 3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg></div>
         <div class="dash-pv">今日学习 <b id="dashPv">0</b> 次</div>
       </div>
+      <div class="dash-card card dash-wide">
+        <h3>📅 今日学习数据</h3>
+        <div class="dash-stats">
+          <div class="dash-stat"><b id="dashUsage">0 分钟</b><span>今日使用</span></div>
+          <div class="dash-stat"><b id="dashLearn">0</b><span>学习</span></div>
+          <div class="dash-stat"><b id="dashReview">0</b><span>复习</span></div>
+          <div class="dash-stat"><b id="dashTest">0</b><span>测试</span></div>
+          <div class="dash-stat"><b id="dashGame">0</b><span>游戏</span></div>
+          <div class="dash-stat"><b id="dashAct">0</b><span>活跃次数</span></div>
+        </div>
+      </div>
       <div class="dash-card card dash-heat">
         <h3>🫧 掌握度热力泡泡</h3>
         <div class="dash-heatmap" id="dashHeatmap"></div>
+      </div>
+      <div class="dash-card card dash-wide">
+        <h3>🌟 累计成长</h3>
+        <div class="dash-stats">
+          <div class="dash-stat"><b id="dashLearned">0</b><span>累计识字</span></div>
+          <div class="dash-stat"><b id="dashStreak">0</b><span>连续天数</span></div>
+          <div class="dash-stat"><b id="dashDue">0</b><span>待复习</span></div>
+          <div class="dash-stat"><b id="dashWeak">0</b><span>薄弱字</span></div>
+          <div class="dash-stat"><b id="dashPoints">0</b><span>积分</span></div>
+          <div class="dash-stat"><b id="dashStars">0</b><span>星星</span></div>
+        </div>
       </div>
     </div>
   </div>
@@ -260,32 +282,32 @@
 <div id="confetti"></div>
 
 <!-- 加载顺序：seed → db → account → api → 核心 → 各模块 -->
-<script src="js/seed.js?v=20260805s"></script>
-<script src="js/icons.js?v=20260805s"></script>
-<script src="js/db.js?v=20260805s"></script>
-<script src="js/account.js?v=20260805s"></script>
-<script src="js/api.js?v=20260805s"></script>
-<script src="js/emoji_map.js?v=20260805s"></script>
-<script src="js/vendor/jszip.min.js?v=20260805s"></script>
-<script src="js/online-tts.js?v=20260805s"></script>
-<script src="js/core.js?v=20260805s"></script>
-<script src="js/learn.js?v=20260805s"></script>
-<script src="js/exam.js?v=20260805s"></script>
-<script src="js/words.js?v=20260805s"></script>
-<script src="js/game.js?v=20260805s"></script>
-<script src="js/parent.js?v=20260805s"></script>
-<script src="js/honor.js?v=20260805s"></script>
-<script src="js/report.js?v=20260805s"></script>
-<script src="js/name.js?v=20260805s"></script>
+<script src="js/seed.js?v=20260805t"></script>
+<script src="js/icons.js?v=20260805t"></script>
+<script src="js/db.js?v=20260805t"></script>
+<script src="js/account.js?v=20260805t"></script>
+<script src="js/api.js?v=20260805t"></script>
+<script src="js/emoji_map.js?v=20260805t"></script>
+<script src="js/vendor/jszip.min.js?v=20260805t"></script>
+<script src="js/online-tts.js?v=20260805t"></script>
+<script src="js/core.js?v=20260805t"></script>
+<script src="js/learn.js?v=20260805t"></script>
+<script src="js/exam.js?v=20260805t"></script>
+<script src="js/words.js?v=20260805t"></script>
+<script src="js/game.js?v=20260805t"></script>
+<script src="js/parent.js?v=20260805t"></script>
+<script src="js/honor.js?v=20260805t"></script>
+<script src="js/report.js?v=20260805t"></script>
+<script src="js/name.js?v=20260805t"></script>
 <!-- 云端同步（Supabase）：UMD 全局变量 supabase；本地优先，未配置不影响使用 -->
-<script src="js/vendor/supabase.min.js?v=20260805s"></script>
+<script src="js/vendor/supabase.min.js?v=20260805t"></script>
 <!-- 部署期后端配置：填写一次即可让注册/登录直连后端，进度自动同步 -->
-<script src="js/cloud-config.js?v=20260805s"></script>
-<script src="js/cloud.js?v=20260805s"></script>
-<script src="js/story-data.js?v=20260805s"></script>
-<script src="js/story.js?v=20260805s"></script>
-<script src="js/pinyin.js?v=20260805s"></script>
-<script src="js/dashboard.js?v=20260805s"></script>
-<script src="js/main.js?v=20260805s"></script>
+<script src="js/cloud-config.js?v=20260805t"></script>
+<script src="js/cloud.js?v=20260805t"></script>
+<script src="js/story-data.js?v=20260805t"></script>
+<script src="js/story.js?v=20260805t"></script>
+<script src="js/pinyin.js?v=20260805t"></script>
+<script src="js/dashboard.js?v=20260805t"></script>
+<script src="js/main.js?v=20260805t"></script>
 </body>
 </html>

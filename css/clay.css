@@ -343,3 +343,111 @@ body{ font-family:var(--ui); color:var(--ink); }
 .dash-heat{ grid-column:1 / -1; }
 .dash-heatmap{ position:relative; min-height:160px; border-radius:18px; background:linear-gradient(135deg,#fff,#f3fbff); overflow:hidden; }
 .dash-bubble{ position:absolute; border-radius:50%; box-shadow:0 8px 16px rgba(120,110,100,.14), inset 0 4px 8px rgba(255,255,255,.6), inset 0 -6px 10px rgba(120,110,100,.05); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#5b5147; }
+
+/* ============================================================
+   游戏乐园（粘土风重绘：大厅 / 连连看·组词配对 / 听音选拼音 /
+   连字成词 / 我会组词 / 结果页 / 主题皮肤）
+   ============================================================ */
+/* —— 游戏大厅卡片 —— */
+.game-menu{ gap:16px; }
+.game-tile{
+  position:relative; border-radius:var(--radius-sm) !important;
+  border:3px solid var(--line) !important; background:linear-gradient(135deg,#fff,#fff7ef);
+  box-shadow:0 9px 0 rgba(150,140,170,.16), var(--shadow);
+  transition:transform .18s, box-shadow .18s;
+}
+.game-tile:hover{ transform:translateY(-5px); box-shadow:0 13px 0 rgba(150,140,170,.18), var(--shadow-lg); }
+.game-tile:active{ transform:translateY(3px); box-shadow:0 4px 0 rgba(150,140,170,.16); }
+.game-tile .gi{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:78px; height:78px; border-radius:24px; margin:0 auto 6px;
+  background:linear-gradient(135deg,#fff,#fff3e6); font-size:42px;
+  box-shadow:inset 0 3px 6px rgba(255,255,255,.9), 0 6px 14px rgba(150,140,170,.22);
+}
+.game-tile h3{ font-size:24px; color:var(--ink); }
+.game-tile p{ color:var(--ink-soft); line-height:1.5; }
+.game-tile.lock{ opacity:.5; filter:grayscale(.3); }
+
+/* —— 游戏内顶部条 / 提示 —— */
+.game-bar{ font-family:var(--ui); font-weight:800; color:var(--ink);
+  background:linear-gradient(135deg,#fff,#fff8ef); border:3px solid var(--line);
+  border-radius:var(--radius-sm); padding:12px 18px; box-shadow:var(--clay); }
+.game-bar b{ color:var(--pink-d); }
+.quiz-hint{ color:var(--ink-soft); font-weight:800; }
+
+/* —— 连连看 / 组词配对 卡片 —— */
+.link-grid{ gap:14px; }
+.lcard{
+  font-family:var(--kai); font-size:30px; font-weight:700; padding:20px 8px;
+  border-radius:var(--radius-sm) !important; border:3px solid var(--line) !important;
+  background:linear-gradient(135deg,#fff,#fff7ef); cursor:pointer;
+  box-shadow:0 7px 0 rgba(150,140,170,.14), var(--shadow); transition:transform .15s, box-shadow .15s, background .15s;
+}
+.lcard:hover{ transform:translateY(-3px); box-shadow:0 10px 0 rgba(150,140,170,.16), var(--shadow-lg); }
+.lcard.pin{ font-family:var(--ui); font-size:22px; font-weight:600; color:var(--sky-d);
+  background:linear-gradient(135deg,#fff,#eaf7ff); border-color:var(--sky) !important; }
+.lcard.sel{ background:linear-gradient(135deg,#fff6d8,var(--lemon)); border-color:var(--lemon-d) !important; transform:scale(1.05); box-shadow:0 10px 0 rgba(230,200,78,.30), var(--shadow-lg); }
+.lcard.gone{ visibility:hidden; }
+.lcard .lpy{ font-size:16px; color:var(--ink-soft); margin-top:4px; }
+
+/* —— 听音选拼音 —— */
+.py-opt-grid{ gap:14px; }
+.py-opt{
+  font-family:var(--kai); font-weight:700; font-size:clamp(30px,9vw,44px); text-align:center; padding:18px 6px;
+  border-radius:var(--radius-sm) !important; border:3px solid var(--line) !important;
+  background:linear-gradient(135deg,#fff,#fff7ef); cursor:pointer;
+  box-shadow:0 7px 0 rgba(150,140,170,.14), var(--shadow); transition:transform .15s, box-shadow .15s;
+}
+.py-opt:hover{ transform:translateY(-3px); box-shadow:0 10px 0 rgba(150,140,170,.16), var(--shadow-lg); }
+.py-opt.cur{ border-color:var(--pink) !important; background:linear-gradient(135deg,#fff,#ffeaf1); }
+.py-opt.done{ opacity:.6; cursor:default; }
+.py-opt.right{ border-color:var(--mint-d) !important; background:linear-gradient(135deg,#fff,#e6f7ef); color:var(--mint-d); opacity:1; transform:scale(1.04); }
+.py-opt.wrong{ border-color:#ff8a8a !important; background:#ffeded; color:#d64545; }
+
+/* —— 连字成词 —— */
+.lianzi-slots{ gap:12px; }
+.lz-slot{ width:66px; height:66px; border-radius:18px; border:3px dashed var(--sky); background:linear-gradient(135deg,#fff,#eef7fd); display:flex; align-items:center; justify-content:center; font-family:var(--kai); font-size:38px; font-weight:700; color:var(--ink); box-shadow:inset 0 3px 8px rgba(126,200,227,.25); }
+.lz-slot.fill{ border-style:solid; border-color:var(--mint-d); background:linear-gradient(135deg,#fff,#e6f7ef); }
+.lianzi-pool{ gap:14px; }
+.lz-tile{ width:66px; height:66px; border-radius:18px; border:3px solid var(--pink); background:linear-gradient(135deg,#fff,#ffeef4); display:flex; align-items:center; justify-content:center; font-family:var(--kai); font-size:38px; font-weight:700; cursor:pointer; transition:transform .15s, box-shadow .15s; box-shadow:0 6px 0 rgba(255,158,182,.28), var(--shadow); }
+.lz-tile:active{ transform:scale(.94); }
+.lz-tile.used{ opacity:.2; pointer-events:none; }
+.lz-tile.wrong{ animation:shake .4s; border-color:#FF9A9A; background:#FFE0E0; }
+
+/* —— 我会组词 —— */
+.zuci-eq{ gap:14px; }
+.zc-head,.zc-blank{ width:96px; height:96px; border-radius:24px; display:flex; align-items:center; justify-content:center; font-family:var(--kai); font-size:56px; font-weight:700; }
+.zc-head{ background:linear-gradient(135deg,#fff,#fff7df); border:3px solid var(--lemon); color:var(--ink); box-shadow:var(--clay); }
+.zc-blank{ background:linear-gradient(135deg,#fff,#eef7fd); border:3px dashed var(--sky); color:var(--ink-soft); box-shadow:inset 0 3px 8px rgba(126,200,227,.25); }
+.zc-blank.ok{ border-style:solid; border-color:var(--mint-d); background:linear-gradient(135deg,#fff,#e6f7ef); color:var(--ink); animation:pop .3s; }
+.zc-op{ font-size:38px; font-weight:700; color:var(--ink-soft); }
+.opt-grid.zuci-opts{ grid-template-columns:repeat(4,1fr); max-width:560px; }
+.opt.zc{ font-family:var(--kai); font-size:46px; font-weight:700; padding:14px 0; text-align:center; border-radius:var(--radius-sm) !important; border:3px solid var(--line) !important; background:linear-gradient(135deg,#fff,#fff7ef); cursor:pointer; box-shadow:0 7px 0 rgba(150,140,170,.14), var(--shadow); transition:transform .15s, box-shadow .15s; }
+.opt.zc:hover{ transform:translateY(-3px); box-shadow:0 10px 0 rgba(150,140,170,.16), var(--shadow-lg); }
+.opt.zc.done{ opacity:.6; pointer-events:none; }
+.opt.zc.right{ border-color:var(--mint-d) !important; background:linear-gradient(135deg,#fff,#e6f7ef); color:var(--mint-d); }
+.opt.zc.wrong{ border-color:#ff8a8a !important; background:#ffeded; color:#d64545; }
+
+/* —— 游戏结果页 —— */
+.result-big{ text-align:center; padding:18px; }
+.result-emoji{ font-size:72px; filter:drop-shadow(0 8px 12px rgba(150,140,170,.30)); }
+.result-title{ font-family:var(--kai); font-size:30px; font-weight:700; color:var(--ink); margin:6px 0 14px; }
+.result-nums{ display:flex; gap:18px; justify-content:center; margin:10px 0; }
+.result-num{ background:linear-gradient(135deg,#fff,#fff7ef); border:3px solid var(--line); border-radius:var(--radius-sm); padding:14px 26px; box-shadow:var(--clay); }
+.result-num b{ display:block; font-size:32px; color:var(--pink-d); font-family:var(--kai); }
+.result-num span{ font-size:14px; color:var(--ink-soft); font-weight:800; }
+
+/* —— 主题皮肤 —— */
+.theme-grid{ gap:14px; }
+.theme-item{ border-radius:20px; padding:14px 8px; text-align:center; border:3px solid var(--line) !important; background:linear-gradient(135deg,#fff,#fff8ef); cursor:pointer; box-shadow:0 7px 0 rgba(150,140,170,.12), var(--shadow); transition:transform .15s, box-shadow .15s; }
+.theme-item:hover{ transform:translateY(-4px); }
+.theme-item.cur{ border-color:var(--pink) !important; box-shadow:0 9px 0 rgba(255,122,154,.22), var(--shadow-lg); }
+.theme-item .tp i{ width:18px; height:18px; border-radius:6px; display:block; box-shadow:inset 0 1px 2px rgba(255,255,255,.8); }
+
+/* 看板新增数据卡（今日学习 / 累计成长） */
+.dash-wide{ grid-column:1 / -1; }
+.dash-stats{ display:grid; grid-template-columns:repeat(2,1fr); gap:14px; margin-top:6px; }
+@media(min-width:560px){ .dash-stats{ grid-template-columns:repeat(3,1fr); } }
+.dash-stat{ background:linear-gradient(135deg,#fff,#fff8ef); border:3px solid var(--line); border-radius:var(--radius-sm); padding:16px 10px; text-align:center; box-shadow:0 7px 0 rgba(150,140,170,.12), var(--shadow); }
+.dash-stat b{ display:block; font-family:var(--kai); font-size:26px; color:var(--ink); font-weight:700; line-height:1.1; }
+.dash-stat span{ font-size:13px; color:var(--ink-soft); font-weight:800; }

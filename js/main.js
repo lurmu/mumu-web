@@ -278,9 +278,30 @@ async function enterApp(account) {
   }
   const hs = document.getElementById('heroScene'); if (hs) hs.innerHTML = sceneHero();
   await refreshHome();
+  startUsageTracker();     // 进入后启动「今日使用时间」累计（按真实可见时长）
   loadAudioMap();          // 预加载微软·云夏离线音频清单，首个发音零等待
   loadSentenceMap();       // 预加载 Piper 自然整句语音包
   go('home');
+}
+
+/* 今日使用时间：累计当天真实在页面的秒数，节流落库并向看板实时同步 */
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function startUsageTracker() {
+  if (window.__usageStarted) return;
+  window.__usageStarted = true;
+  let last = Date.now(), day = todayStr();
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') { last = Date.now(); return; }
+    const now = Date.now(), dt = Math.floor((now - last) / 1000); last = now;
+    if (dt <= 0) return;
+    const cur = todayStr();
+    if (cur !== day) { day = cur; if (App.state.stats) App.state.stats.today_usage_sec = 0; }  // 跨日归零
+    const sec = ((App.state.stats && App.state.stats.today_usage_sec) || 0) + dt;
+    if (App.state.stats) App.state.stats.today_usage_sec = sec;
+    const u = document.getElementById('dashUsage');
+    if (u) u.textContent = Math.floor(sec / 60) + ' 分钟';
+    apiPost('/api/usage', { sec }).catch(() => {});
+  }, 5000);
 }
 
 (async function boot() {

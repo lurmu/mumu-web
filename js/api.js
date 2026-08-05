@@ -109,7 +109,8 @@ const Api = (function () {
       settings: s, themes: THEMES,
       stats: { total_words: total, learned, weak, due, learned_today: learnedToday,
         daily_goal: int(s.daily_goal, 8), streak,
-        today_learn: tLearn, today_review: tReview, today_test: tTest, today_game: tGame, today_act: tAct }
+        today_learn: tLearn, today_review: tReview, today_test: tTest, today_game: tGame, today_act: tAct,
+        today_usage_sec: int(getSettings()['usage_' + today()], 0) }
     };
   }
   function calcStreak() {
@@ -712,6 +713,11 @@ const Api = (function () {
     setSetting('points', 0); setSetting('stars', 0);
     return { ok: true };
   }
+  /* 今日使用时间：前端按真实可见时长累计，节流上报当日秒数 */
+  function usageSet(body) {
+    setSetting('usage_' + today(), int(body.sec, 0));
+    return { ok: true };
+  }
 
   // ============ 路由 ============
   const GET = {
@@ -726,7 +732,8 @@ const Api = (function () {
     '/api/learn/finish': learnFinish, '/api/learn/day-complete': learnDayComplete,
     '/api/review/answer': reviewAnswer, '/api/exam/submit': examSubmit, '/api/words/save': wordsSave,
     '/api/words/delete': wordsDelete, '/api/words/import': wordsImport, '/api/game/finish': gameFinish,
-    '/api/theme/buy': themeBuy, '/api/settings/save': settingsSave, '/api/reset': resetProgress
+    '/api/theme/buy': themeBuy, '/api/settings/save': settingsSave, '/api/reset': resetProgress,
+    '/api/usage': usageSet
   };
 
   async function handle(path, params, body) {

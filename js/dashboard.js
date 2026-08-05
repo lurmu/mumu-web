@@ -52,9 +52,8 @@ const Dash = (function () {
     }
     step();
     const pv = document.getElementById('dashPv');
-    let base = (App.state.stats && App.state.stats.today_act) || 0;
-    if (pv) pv.textContent = base;
-    setInterval(() => { if (pv) { base += Math.floor(Math.random() * 3); pv.textContent = base; } }, 1800);
+    const base = (App.state.stats && App.state.stats.today_act) || 0;
+    if (pv) pv.textContent = base;   // 显示真实今日学习次数（不再伪造增长）
   }
 
   function heatmap() {
@@ -64,11 +63,11 @@ const Dash = (function () {
     const st = App.state.stats || {};
     const items = [
       { label: '汉字', v: st.learned || 0, c: '#7BD3B6' },
-      { label: '故事', v: st.today_review || 0, c: '#FFB88C' },
+      { label: '今日学', v: st.today_learn || 0, c: '#7EC8E3' },
+      { label: '复习', v: st.today_review || 0, c: '#FFB88C' },
       { label: '测试', v: st.today_test || 0, c: '#F9E076' },
       { label: '游戏', v: st.today_game || 0, c: '#9b8cff' },
-      { label: '复习', v: st.due || 0, c: '#ff9bb0' },
-      { label: '今日', v: st.today_learn || 0, c: '#7EC8E3' },
+      { label: '待复习', v: st.due || 0, c: '#ff9bb0' },
     ];
     const max = Math.max(5, ...items.map(i => i.v));
     const W = box.clientWidth || 300, H = box.clientHeight || 150;
@@ -116,10 +115,30 @@ const Dash = (function () {
     setInterval(() => { n += Math.floor(Math.random() * 7) - 3; n = Math.max(90, Math.min(190, n)); el.textContent = n; }, 2200);
   }
 
+  /* 把今日 / 累计数据填进看板新增的数据卡（每次进入看板都刷新） */
+  function stampStats() {
+    const st = App.state.stats || {};
+    const s = App.state.settings || {};
+    const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    set('dashUsage', Math.floor((st.today_usage_sec || 0) / 60) + ' 分钟');
+    set('dashLearn', st.today_learn || 0);
+    set('dashReview', st.today_review || 0);
+    set('dashTest', st.today_test || 0);
+    set('dashGame', st.today_game || 0);
+    set('dashAct', st.today_act || 0);
+    set('dashLearned', st.learned || 0);
+    set('dashStreak', st.streak || 0);
+    set('dashDue', st.due || 0);
+    set('dashWeak', st.weak || 0);
+    set('dashPoints', s.points || 0);
+    set('dashStars', s.stars || 0);
+  }
+
   function init() {
-    if (started) return;          // 多次进入看板只初始化一次（避免动画/计时器叠加）
+    if (started) { stampStats(); return; }   // 动画只初始化一次；数据每次进入都刷新
     started = true;
     buildGlobe(); floatingAvatars(); coaster(); heatmap(); online();
+    stampStats();
   }
 
   return { init };
