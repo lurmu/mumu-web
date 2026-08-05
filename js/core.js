@@ -295,8 +295,17 @@ function speak(text, rate = 0.75) {
   }
   // ② 整词/单字命中云夏离线包 → 直接播
   if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
-  // ③ 拆单字逐个播：保证全程只用云夏儿童音，不出现系统机器音 / 多种音色
-  speakDecompose(text);
+  // ②.5 在线兜底：未命中离线包 → 尝试在线整句合成（前端直连微软 TTS，晓晓女声自然清晰）
+  //      合成成功则整句自然朗读；失败（断网/被限流）自动退回拆单字，不影响功能。
+  const _onlineFallback = () => {
+    if (window.OnlineTTS && OnlineTTS.enabled) {
+      OnlineTTS.play(text).then(ok => { if (!ok) speakDecompose(text); });
+    } else {
+      speakDecompose(text);
+    }
+  };
+  if (!AUDIO_MAP) { loadAudioMap().then(() => { if (AUDIO_MAP[text]) playPkg(text); else _onlineFallback(); }); return; }
+  _onlineFallback();
 }
 
 /* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
