@@ -401,7 +401,17 @@ function makeStoryPlayer(text, onDone) {
       if (myToken !== token) return;             // 已被 restart/stop 作废
       if (phase === 'paused') return;            // 挂起，等待 resume 唤醒
       const ch = units[cursor];
-      if (PUNCT.test(ch)) {                       // 标点：分级停顿，不发声
+      // 整句优先：句子（含标点）命中整句音频包 → 直接播放，不按标点处理
+      if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) {
+        const a = audioFor(ch);
+        if (!a) { cursor++; continue; }
+        curAudio = a;
+        await playOne(a);
+        if (myToken !== token) return;
+        cursor++;
+        continue;                                 // 整句音频自带停顿，不再加 STEP_GAP
+      }
+      if (PUNCT.test(ch)) {                       // 单个标点：分级停顿，不发声
         cursor++;
         await delay(punctPause(ch));
         continue;
@@ -412,8 +422,7 @@ function makeStoryPlayer(text, onDone) {
       await playOne(a);
       if (myToken !== token) return;
       cursor++;
-      // 整句音频（含句末标点/换行）自带自然停顿 → 不再加 STEP_GAP；词/字间才加自然间隔
-      if (!(STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch])) await delay(STEP_GAP);
+      await delay(STEP_GAP);                      // 词/字间自然间隔，更贴近朗读语速
     }
     if (myToken === token) {
       phase = 'done';
