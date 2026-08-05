@@ -264,10 +264,11 @@ function stepRead(box, w) {
         </div>
         <div class="speak-hint">👆 点大字听发音</div>
       </div>
-    </div>
+    </div>`));
+  box.insertAdjacentHTML('beforeend', `
     <div class="mastery-row">
       <button class="btn btn-green btn-mastery" id="btnRecog">✅ 我认识这个字</button>
-    </div>`));
+    </div>`);
   const bc = $('#bigChar', box);
   bc.onclick = () => { bc.classList.remove('pop'); void bc.offsetWidth; bc.classList.add('pop'); speak(w.char); };
   $('#btnRecog', box).onclick = () => {
@@ -290,10 +291,11 @@ function stepFollow(box, w) {
         <button class="btn btn-yellow" id="btnPlay3">${svgIcon('slow',20)} 慢速三遍</button>
       </div>
       <div class="speak-hint">跟着念一遍：<b>${esc(w.char)}</b>，${esc(w.pinyin)}</div>
-    </div>
+    </div>`));
+  box.insertAdjacentHTML('beforeend', `
     <div class="mastery-row">
       <button class="btn btn-green btn-mastery" id="btnReadSelf">🗣️ 我会读啦</button>
-    </div>`));
+    </div>`);
   $('#bigChar2', box).onclick = () => speak(w.char);
   $('#btnPlay1', box).onclick = () => speak(w.char);
   $('#btnPlay3', box).onclick = () => {
@@ -321,10 +323,11 @@ function stepWords(box, w) {
       </div>
       <div class="speak-hint">👆 点词语听读音，试着说一句话～</div>
       <div style="margin-top:16px"><button class="btn btn-blue" id="btnReadAll">🔊 全部读一遍</button></div>
-    </div>
+    </div>`));
+  box.insertAdjacentHTML('beforeend', `
     <div class="mastery-row">
       <button class="btn btn-green btn-mastery" id="btnWordSelf">🧩 我会组词啦</button>
-    </div>`));
+    </div>`);
   $$('.word-chip', box).forEach(c => c.onclick = () => speak(c.dataset.w));
   $('#btnReadAll', box).onclick = () => {
     words.forEach((x, i) => setTimeout(() => speak(x), i * 1400));
@@ -371,10 +374,11 @@ function stepTrace(box, w) {
         <button class="btn btn-ghost btn-trace" id="btnClear">${svgIcon('trash',18)} 擦干净</button>
         <button class="btn btn-blue btn-trace" id="btnSpeakT">${svgIcon('sound',18)} 读一读</button>
       </div>
-    </div>
+    </div>`));
+  box.insertAdjacentHTML('beforeend', `
     <div class="mastery-row">
       <button class="btn btn-green btn-mastery" id="btnTraceSelf">✍️ 我写完啦</button>
-    </div>`));
+    </div>`);
 
   // 描红画布
   const cv = $('#traceCanvas', box), ctx = cv.getContext('2d');
