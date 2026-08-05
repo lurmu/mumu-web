@@ -621,6 +621,7 @@ function drawLineChart(canvas, labels, datasets, opts = {}) {
     const pts = ds.data.map((v, i) => [
       pad.l + (labels.length > 1 ? cw * i / (labels.length - 1) : cw / 2),
       pad.t + ch * (1 - v / max)]);
+    if (!pts.length) return;   // 无数据时不画线，避免访问 pts[0]/pts[-1] 触发 undefined[0]
     if (ds.fill) {
       g.beginPath();
       pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));

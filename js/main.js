@@ -76,8 +76,9 @@ function bindGlobal() {
     const name = t.textContent.trim();
     const view = t.dataset.view;
     go(view);
-    globalSpeak(name);
-    if (view === 'home') setTimeout(() => globalSpeak($('#helloText').textContent), 350);  // 首页问候
+    // 每次点击只朗读一次：首页读问候语（含孩子名字），其余读功能名，避免「功能名+内容」重复朗读
+    if (view === 'home') setTimeout(() => globalSpeak($('#helloText').textContent), 350);
+    else globalSpeak(name);
   });
   $('.brand').onclick = () => go('home');
   $$('[data-go]').forEach(b => b.onclick = () => {
