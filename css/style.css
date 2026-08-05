@@ -1033,3 +1033,63 @@ canvas.chart{ width:100%; height:230px; display:block; }
 
 /* ============ 故事 AI 推荐理由 ============ */
 .story-ai-reason{ display:inline-block; font-size:13px; color:#7B5EA7; background:#F0E8FB; border-radius:10px; padding:2px 10px; margin-left:8px; vertical-align:middle; font-weight:700; }
+
+/* ============ 二级菜单大卡片（乐园 / 我的） ============ */
+.hub{ display:flex; flex-direction:column; gap:20px; }
+.hub-head{ display:flex; align-items:baseline; justify-content:space-between; margin:4px 6px 8px; }
+.hub-head h2{ font-size:30px; margin:0; color:var(--ink); }
+.hub-head span{ font-size:16px; color:var(--ink-soft); }
+
+.hub-card{
+  display:flex; align-items:center; gap:18px;
+  width:100%; min-height:110px;
+  padding:20px 24px;
+  border:none; border-radius:32px;
+  font-family:var(--ui); text-align:left; cursor:pointer;
+  box-shadow:0 8px 0 rgba(160,140,130,.14), var(--shadow);
+  transition:transform .18s, box-shadow .18s;
+  position:relative; overflow:hidden;
+}
+.hub-card::before{ /* 右上装饰圆 */
+  content:""; position:absolute; right:-28px; top:-28px; width:90px; height:90px;
+  border-radius:50%; background:rgba(255,255,255,.30);
+}
+.hub-card::after{ /* 左下小装饰点 */
+  content:""; position:absolute; left:18px; bottom:-14px; width:46px; height:46px;
+  border-radius:50%; background:rgba(255,255,255,.22);
+}
+.hub-card:hover{ transform:translateY(-4px) scale(1.01); box-shadow:0 12px 0 rgba(160,140,130,.16), var(--shadow-lg); }
+.hub-card:active{ transform:translateY(2px); box-shadow:0 3px 0 rgba(160,140,130,.14); }
+
+.hub-card .hub-emo{
+  font-size:52px; line-height:1; flex:none;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.10));
+  width:76px; height:76px; display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.75); border-radius:22px;
+}
+.hub-card b{ font-size:26px; color:#4A4038; display:block; letter-spacing:1px; }
+.hub-card i{ font-style:normal; font-size:17px; color:#7A6F66; display:block; margin-top:4px; font-weight:400; }
+.hub-card .hub-go{
+  margin-left:auto; flex:none;
+  font-size:16px; font-weight:800; letter-spacing:1px;
+  color:#fff; background:rgba(74,64,56,.28);
+  padding:8px 16px; border-radius:999px;
+}
+
+/* 马卡龙配色：浅底 + 同色系描边 + 深色渐变 */
+.hub-card.c-pink{   background:linear-gradient(135deg,#FFE4EC,#FFD0DE); border:3px solid #FFB3C7; }
+.hub-card.c-pink .hub-go{ background:#FF8FAE; }
+.hub-card.c-blue{   background:linear-gradient(135deg,#E2F3FE,#CBE8FA); border:3px solid #A8D8F0; }
+.hub-card.c-blue .hub-go{ background:#78BFE6; }
+.hub-card.c-green{  background:linear-gradient(135deg,#E4F7EA,#CCEFD9); border:3px solid #B5E6C4; }
+.hub-card.c-green .hub-go{ background:#84D6A0; }
+.hub-card.c-yellow{ background:linear-gradient(135deg,#FFF3D9,#FFE9B8); border:3px solid #FFE29A; }
+.hub-card.c-yellow .hub-go{ background:#FFD166; }
+.hub-card.c-purple{ background:linear-gradient(135deg,#F1EAFB,#E3D4F6); border:3px solid #D8C4F0; }
+.hub-card.c-purple .hub-go{ background:#B99BE6; }
+
+/* 桌面端两列布局，手机单列大卡 */
+@media (min-width:860px){
+  .hub{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .hub-head{ grid-column:1/-1; }
+}
