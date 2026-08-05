@@ -17,7 +17,7 @@ async function refreshHome(applySettings) {
 
   // 首页
   const who = (Account.current() && Account.current().name) || s.child_name || '小朋友';
-  $('#helloText').textContent = `你好呀，${who}！`;
+  renderSky(who);
   const remain = Math.max(0, st.daily_goal - st.learned_today);
   $('#heroTip').innerHTML = remain
     ? `今天还有 <b>${remain}</b> 个新字宝宝在等你哦～`
@@ -47,6 +47,7 @@ async function refreshHome(applySettings) {
   // 静默写回已达成成就（老用户首次进入即点亮里程碑勋章，不弹窗）
   apiGet('/api/medals/progress').catch(() => {});
   loadAiTip();  // AI 每日一句话（本地语录兜底，不阻塞渲染）
+  loadAiCarousel();  // AI 推荐轮播（数据驱动，卡片可点）
 }
 
 /* AI 每日一句话：显示在首页问候下方，点击可朗读 */
@@ -121,7 +122,48 @@ function bindGlobal() {
 
   $('#btnSwitch').onclick = () => { if (window.__enterApp) Account.showLogin(window.__enterApp); };
 
-  $('#btnSettings').onclick = () => go('pc');
+  // 家长/老师 身份切换（持久化到 localStorage，刷新后保持）
+  const savedRole = localStorage.getItem('mumu_role') || 'child';
+  $$('#roleSwitch .role').forEach(x => x.classList.toggle('active', x.dataset.role === savedRole));
+  $('#roleSwitch').addEventListener('click', e => {
+    const b = e.target.closest('.role'); if (!b) return;
+    const role = b.dataset.role;
+    localStorage.setItem('mumu_role', role);
+    $$('#roleSwitch .role').forEach(x => x.classList.toggle('active', x === b));
+    const who = (Account.current() && Account.current().name) || App.state.settings.child_name || '小朋友';
+    renderSky(who);
+    toast(role === 'adult' ? '已切换到家长 / 老师视角' : '回到小朋友视角啦');
+  });
+
+  // AI 推荐轮播左右箭头
+  const aiC = $('#aiCarousel');
+  if (aiC) {
+    $('#aiPrev').onclick = () => aiC.scrollBy({ left: -280, behavior: 'smooth' });
+    $('#aiNext').onclick = () => aiC.scrollBy({ left: 280, behavior: 'smooth' });
+  }
+
+  // 设置：长按 2 秒进入（进度环 + 提示），防小朋友误触
+  const setBtn = $('#btnSettings');
+  (function () {
+    let timer = null;
+    const start = () => {
+      setBtn.classList.add('pressing');
+      timer = setTimeout(() => {
+        setBtn.classList.remove('pressing');
+        go('parent');
+        toast('🔒 已进入家长设置');
+      }, 2000);
+    };
+    const cancel = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      setBtn.classList.remove('pressing');
+      void setBtn.offsetWidth;
+    };
+    setBtn.addEventListener('pointerdown', start);
+    setBtn.addEventListener('pointerup', cancel);
+    setBtn.addEventListener('pointerleave', cancel);
+    setBtn.addEventListener('pointercancel', cancel);
+  })();
 
   // 首页「AI 推荐今日计划」→ 进入今日学习并触发 AI 排序
   const aiPlan = $('#btnAiPlan');
@@ -131,6 +173,89 @@ function bindGlobal() {
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && App.view === 'learn') nextStep();
     if (e.key === 'Escape') closeModal();
+  });
+}
+
+/* ============================================================
+   时间问候 + 太阳 / 月亮（随当前时间变化）
+   ============================================================ */
+const SUN_SVG = `<svg viewBox="0 0 64 64" width="56" height="56"><defs><radialGradient id="sunG"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#F9E076"/></radialGradient></defs><g stroke="#F9E076" stroke-width="4" stroke-linecap="round"><path d="M32 6 V14"/><path d="M32 50 V58"/><path d="M6 32 H14"/><path d="M50 32 H58"/><path d="M13 13 L19 19"/><path d="M45 45 L51 51"/><path d="M51 13 L45 19"/><path d="M19 45 L13 51"/></g><circle cx="32" cy="32" r="16" fill="url(#sunG)"/><circle cx="27" cy="30" r="2" fill="#7a4b1e"/><circle cx="37" cy="30" r="2" fill="#7a4b1e"/><path d="M27 36 Q32 41 37 36" stroke="#7a4b1e" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
+const MOON_SVG = `<svg viewBox="0 0 64 64" width="56" height="56"><defs><radialGradient id="moonG"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#7EC8E3"/></radialGradient></defs><circle cx="34" cy="30" r="18" fill="url(#moonG)"/><circle cx="27" cy="28" r="14" fill="#FFFCF5"/><circle cx="46" cy="20" r="2" fill="#FFB88C"/><circle cx="50" cy="34" r="1.6" fill="#7BD3B6"/><circle cx="44" cy="44" r="1.4" fill="#F9E076"/></svg>`;
+
+function timeGreeting(role, who) {
+  const h = new Date().getHours();
+  if (role === 'adult') return { greet: '家长 / 老师，您好！', isDay: h >= 6 && h < 18 };
+  let g;
+  if (h < 6) g = '夜深啦';
+  else if (h < 11) g = '早上好';
+  else if (h < 14) g = '中午好';
+  else if (h < 18) g = '下午好';
+  else if (h < 22) g = '晚上好';
+  else g = '夜深啦';
+  return { greet: `${g}，${who}！`, isDay: h >= 6 && h < 18 };
+}
+function renderSky(who) {
+  const role = localStorage.getItem('mumu_role') || 'child';
+  const { greet, isDay } = timeGreeting(role, who);
+  const ht = $('#helloText'); if (ht) ht.textContent = greet;
+  const sky = $('#skyIcon'); if (!sky) return;
+  sky.innerHTML = isDay ? SUN_SVG : MOON_SVG;
+}
+
+/* ============================================================
+   友好空状态：小云朵拿画笔（不显示 Error）
+   ============================================================ */
+function emptyState(title, tip) {
+  return `<div class="empty-state">
+    <svg viewBox="0 0 160 130"><ellipse cx="70" cy="60" rx="42" ry="26" fill="#fff"/><ellipse cx="48" cy="64" rx="20" ry="16" fill="#fff"/><ellipse cx="96" cy="64" rx="20" ry="16" fill="#fff"/><circle cx="62" cy="56" r="3" fill="#5b5147"/><circle cx="78" cy="56" r="3" fill="#5b5147"/><path d="M64 64 Q70 70 76 64" stroke="#5b5147" stroke-width="2.5" fill="none" stroke-linecap="round"/><g transform="rotate(35 110 80)"><rect x="104" y="70" width="10" height="34" rx="4" fill="#7BD3B6"/><rect x="104" y="62" width="10" height="10" rx="3" fill="#FFB88C"/><path d="M104 62 l5 -12 l5 12Z" fill="#7EC8E3"/></g><circle cx="110" cy="40" r="3" fill="#F9E076"/><circle cx="124" cy="54" r="2.5" fill="#FFB88C"/></svg>
+    <div class="tip">${esc(title)}<br>${esc(tip)}</div>
+  </div>`;
+}
+
+/* ============================================================
+   AI 智能推荐轮播（火花徽章 + 热度小苗 + 呼吸箭头 + 空状态）
+   ============================================================ */
+function aiIllu(kind) {
+  if (kind === 'learn') return `<svg viewBox="0 0 120 90"><rect x="20" y="30" width="80" height="48" rx="10" fill="#fff" stroke="#7BD3B6" stroke-width="3"/><path d="M60 30 V18" stroke="#7BD3B6" stroke-width="3"/><circle cx="48" cy="54" r="3" fill="#5b5147"/><circle cx="72" cy="54" r="3" fill="#5b5147"/><path d="M52 64 Q60 70 68 64" stroke="#5b5147" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M40 44 l4 8 8 1 -6 6 2 9 -8-5 -8 5 2-9 -6-6 8-1Z" fill="#F9E076" stroke="#d9b43e" stroke-width="1.5"/></svg>`;
+  if (kind === 'review') return `<svg viewBox="0 0 120 90"><circle cx="50" cy="44" r="22" fill="none" stroke="#7EC8E3" stroke-width="6"/><line x1="66" y1="60" x2="86" y2="80" stroke="#7EC8E3" stroke-width="8" stroke-linecap="round"/><text x="50" y="54" font-size="30" text-anchor="middle" fill="#5b5147" font-family="Nunito">木</text></svg>`;
+  if (kind === 'story') return `<svg viewBox="0 0 120 90"><path d="M30 24 Q60 16 60 24 L60 70 Q60 62 30 70 Z" fill="#fff" stroke="#e09a63" stroke-width="2"/><path d="M90 24 Q60 16 60 24 L60 70 Q60 62 90 70 Z" fill="#FFB88C" stroke="#e09a63" stroke-width="2"/><path d="M60 24 V70" stroke="#e09a63" stroke-width="2"/><path d="M60 70 L64 80 L68 70Z" fill="#7BD3B6"/></svg>`;
+  return '';
+}
+function heatHTML(heat) {
+  let s = '<div class="ai-heat">';
+  for (let i = 0; i < 3; i++) {
+    const cls = i < heat ? 'h3' : (i === heat ? 'h2' : 'h1');
+    s += `<span class="sprout ${cls}"></span>`;
+  }
+  return s + '</div>';
+}
+function aiCard(c) {
+  return `<div class="ai-course ${c.cls}" data-go="${c.go}" ${c.sub ? `data-sub="${c.sub}"` : ''}>
+    <div class="ai-sparkle"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2 l2 7 7 2 -7 2 -2 7 -2-7 -7-2 7-2Z"/></svg>AI 智能推荐</div>
+    <div class="ai-illu">${c.illu}</div>
+    <div class="ai-title">${esc(c.title)}</div>
+    <div class="ai-desc">${esc(c.desc)}</div>
+    ${heatHTML(c.heat)}
+  </div>`;
+}
+async function loadAiCarousel() {
+  const wrap = $('#aiCarousel'); if (!wrap) return;
+  const st = App.state.stats || {}, s = App.state.settings || {};
+  const who = (Account.current() && Account.current().name) || s.child_name || '小朋友';
+  const remain = Math.max(0, (st.daily_goal || 0) - (st.learned_today || 0));
+  const cards = [];
+  if (st.due > 0) cards.push({ cls: 'c3', title: `复习 ${st.due} 个老字宝宝`, desc: '快要忘记啦，复习一下记得更牢', heat: 3, go: 'learn', sub: null, illu: aiIllu('review') });
+  if (remain > 0) cards.push({ cls: 'c1', title: `学习新字 ${remain} 个`, desc: '今天的新字宝宝在等你认识', heat: remain >= 4 ? 3 : 2, go: 'learn', sub: null, illu: aiIllu('learn') });
+  cards.push({ cls: 'c2', title: '今日故事时间', desc: '听一篇温柔的童话，培养专注与想象', heat: 2, go: 'learn', sub: 'story', illu: aiIllu('story') });
+  if (!cards.length) { wrap.innerHTML = emptyState('暂时没有推荐内容～', '小云朵正在用画笔为你准备惊喜呢！'); return; }
+  wrap.innerHTML = cards.map(aiCard).join('');
+  $$('#aiCarousel .ai-course').forEach(card => {
+    card.onclick = () => {
+      const g = card.dataset.go;
+      if (g === 'learn' && card.dataset.sub) Learn.mode = card.dataset.sub;
+      if (g === 'learn') Learn.aiToday = true;
+      go(g);
+    };
   });
 }
 

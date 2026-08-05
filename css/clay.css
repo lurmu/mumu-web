@@ -257,3 +257,89 @@ body{ font-family:var(--ui); color:var(--ink); }
   .tabbar{ margin:14px 0 14px 14px; }
   main{ padding:26px 36px 32px; }
 }
+
+/* ============================================================
+   时间问候 + 太阳 / 月亮（随当前时间变化）
+   ============================================================ */
+.greet-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.sky-icon{ flex:0 0 auto; width:56px; height:56px; display:inline-flex; align-items:center; justify-content:center; filter:drop-shadow(0 4px 8px rgba(150,140,170,.30)); }
+.sky-icon svg{ width:56px; height:56px; }
+
+/* ============================================================
+   家长 / 老师 身份切换（顶部胶囊）
+   ============================================================ */
+.role-switch{ display:flex; align-items:center; gap:4px; background:#fff; padding:5px; border-radius:var(--radius-sm); box-shadow:var(--clay); }
+.role{ display:flex; align-items:center; gap:6px; cursor:pointer; border:none; background:transparent; font-family:var(--ui); font-weight:800; color:var(--ink-soft); font-size:13px; padding:7px 12px; border-radius:var(--radius-sm); transition:all .2s; min-height:44px; }
+.role svg{ width:18px; height:18px; }
+.role.active{ color:#7a4b1e; background:linear-gradient(135deg,var(--lemon),var(--peach)); box-shadow:0 6px 14px rgba(255,184,140,.40); }
+
+/* ============================================================
+   设置：长按 2 秒进度环（防小朋友误触）
+   ============================================================ */
+.icon-btn{ position:relative; }
+.press-ring{ position:absolute; inset:-5px; width:calc(100% + 10px); height:calc(100% + 10px); transform:rotate(-90deg); pointer-events:none; opacity:0; transition:opacity .2s; }
+.press-ring circle{ fill:none; stroke-width:4; stroke-linecap:round; }
+.press-ring .track{ stroke:rgba(150,140,170,.18); }
+.press-ring .prog{ stroke:var(--mint); stroke-dasharray:125.6; stroke-dashoffset:125.6; transition:stroke-dashoffset 2s linear; }
+.icon-btn.pressing .press-ring{ opacity:1; }
+.icon-btn.pressing .press-ring .prog{ stroke-dashoffset:0; }
+.icon-btn.pressing{ transform:scale(.94); }
+
+/* ============================================================
+   AI 智能推荐轮播（火花徽章 + 热度小苗 + 呼吸箭头）
+   ============================================================ */
+.ai-card .card-head h2{ display:flex; align-items:center; gap:8px; }
+.ai-sub{ font-size:12px; color:var(--ink-soft); font-weight:700; }
+.ai-carousel-wrap{ position:relative; margin-top:12px; }
+.ai-carousel{ display:flex; gap:14px; overflow-x:auto; scroll-behavior:smooth; padding:8px 2px 14px; scrollbar-width:thin; }
+.ai-carousel::-webkit-scrollbar{ height:8px; }
+.ai-carousel::-webkit-scrollbar-thumb{ background:var(--mint); border-radius:8px; }
+.ai-course{ flex:0 0 232px; border-radius:var(--radius-sm); padding:14px; position:relative; display:flex; flex-direction:column; cursor:pointer; min-height:206px;
+  box-shadow:0 12px 26px rgba(126,200,227,.30), inset 0 4px 8px rgba(255,255,255,.7), inset 0 -8px 12px rgba(120,110,100,.05);
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1); }
+.ai-course:hover{ transform:translateY(-6px) scale(1.02); }
+.ai-course:active{ transform:scale(.97); }
+.ai-course.c1{ background:linear-gradient(160deg,#eafff6,var(--mint)); }
+.ai-course.c2{ background:linear-gradient(160deg,#fff1e8,var(--peach)); }
+.ai-course.c3{ background:linear-gradient(160deg,#eef9ff,var(--sky)); }
+.ai-sparkle{ position:absolute; top:10px; left:10px; display:flex; align-items:center; gap:5px; background:linear-gradient(135deg,var(--lemon),var(--peach)); color:#7a4b1e; font-size:10px; font-weight:900; padding:5px 9px; border-radius:12px; box-shadow:0 5px 10px rgba(249,224,118,.45); }
+.ai-sparkle svg{ width:13px; height:13px; }
+.ai-illu{ width:100%; height:96px; border-radius:14px; background:rgba(255,255,255,.55); display:flex; align-items:center; justify-content:center; margin-top:20px; }
+.ai-illu svg{ width:120px; height:90px; }
+.ai-title{ margin-top:10px; font-size:16px; font-weight:900; color:#5b5147; }
+.ai-desc{ font-size:12px; color:var(--ink-soft); font-weight:700; margin-top:2px; flex:1; }
+.ai-heat{ display:flex; align-items:flex-end; gap:5px; margin-top:8px; }
+.ai-heat .sprout{ width:10px; border-radius:7px 7px 4px 4px; background:linear-gradient(180deg,var(--mint),#4fae8c); box-shadow:0 3px 6px rgba(123,211,182,.40); }
+.ai-heat .h1{ height:16px; } .ai-heat .h2{ height:26px; } .ai-heat .h3{ height:38px; }
+.arrow{ position:absolute; top:50%; transform:translateY(-50%); width:46px; height:46px; border-radius:50%; border:none; cursor:pointer; background:linear-gradient(135deg,#fff,var(--lemon)); box-shadow:0 8px 18px rgba(249,224,118,.45); display:flex; align-items:center; justify-content:center; z-index:3; font-size:26px; line-height:1; font-weight:900; color:#7a4b1e; animation:breathe 2.2s ease-in-out infinite; }
+.arrow.prev{ left:-8px; } .arrow.next{ right:-8px; }
+.arrow:active{ transform:translateY(-50%) scale(.9); }
+@keyframes breathe{ 0%,100%{ box-shadow:0 8px 18px rgba(249,224,118,.45); } 50%{ box-shadow:0 8px 28px 6px rgba(249,224,118,.55); } }
+
+/* ============================================================
+   友好空状态：小云朵拿画笔（不显示 Error）
+   ============================================================ */
+.empty-state{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:10px; color:var(--ink-soft); font-weight:800; padding:20px; min-height:160px; }
+.empty-state svg{ width:150px; height:120px; }
+.empty-state .tip{ font-size:14px; line-height:1.5; }
+
+/* ============================================================
+   数据看板（游戏化学习仪表盘）
+   ============================================================ */
+.dash-grid{ display:grid; gap:16px; grid-template-columns:1fr; margin-top:14px; }
+@media(min-width:760px){ .dash-grid{ grid-template-columns:1fr 1fr; } }
+.dash-card h3{ font-size:16px; font-weight:900; margin-bottom:10px; color:#5b5147; }
+.dash-globe-box{ position:relative; min-height:150px; display:flex; align-items:center; justify-content:center; }
+.dash-globe{ width:120px; height:120px; animation:spin 14s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+.dash-float-av{ position:absolute; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:900; color:#5b5147; box-shadow:0 4px 10px rgba(120,110,100,.20); animation:floaty 4s ease-in-out infinite; }
+@keyframes floaty{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-8px); } }
+.dash-online{ text-align:center; font-size:13px; color:var(--ink-soft); font-weight:800; margin-top:8px; }
+.dash-online b{ font-size:20px; color:var(--mint); font-weight:900; }
+.dash-coaster-box{ position:relative; min-height:110px; }
+.dash-coaster-box svg{ width:100%; height:110px; }
+.dash-pv{ text-align:center; font-size:13px; color:var(--ink-soft); font-weight:800; }
+.dash-pv b{ font-size:20px; color:var(--peach); font-weight:900; }
+.dash-heat{ grid-column:1 / -1; }
+.dash-heatmap{ position:relative; min-height:160px; border-radius:18px; background:linear-gradient(135deg,#fff,#f3fbff); overflow:hidden; }
+.dash-bubble{ position:absolute; border-radius:50%; box-shadow:0 8px 16px rgba(120,110,100,.14), inset 0 4px 8px rgba(255,255,255,.6), inset 0 -6px 10px rgba(120,110,100,.05); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:900; color:#5b5147; }

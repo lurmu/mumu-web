@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20260805q">
-<link rel="stylesheet" href="css/clay.css?v=20260805q">
+<link rel="stylesheet" href="css/style.css?v=20260805r">
+<link rel="stylesheet" href="css/clay.css?v=20260805r">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><circle cx='24' cy='26' r='15' fill='%239AD9AE' stroke='%234FA876' stroke-width='3'/><path d='M24 11 V6' stroke='%236B4A2B' stroke-width='3' stroke-linecap='round'/><path d='M24 9 C20 6 15 7 14 11 C19 12 23 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><path d='M24 9 C28 6 33 7 34 11 C29 12 25 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><circle cx='19' cy='25' r='2.4' fill='%233A322C'/><circle cx='29' cy='25' r='2.4' fill='%233A322C'/><circle cx='15.5' cy='29' r='2.2' fill='%23FFB3C7'/><circle cx='32.5' cy='29' r='2.2' fill='%23FFB3C7'/><path d='M20 30 C22 33 26 33 28 30' stroke='%233A322C' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>">
 </head>
 <body data-theme="macaron">
@@ -30,11 +30,15 @@
   </div>
 
   <div class="topbar-right">
+    <div class="role-switch" id="roleSwitch" title="切换身份">
+      <button class="role active" data-role="child"><span class="tic" data-ic="user" data-size="18"></span>小朋友</button>
+      <button class="role" data-role="adult"><span class="tic" data-ic="book" data-size="18"></span>家长/老师</button>
+    </div>
     <div class="chip chip-star" title="星星"><span class="tic" data-ic="star" data-size="20"></span> <b id="starCount">0</b></div>
     <div class="chip chip-point" title="积分"><span class="tic" data-ic="candy" data-size="20"></span> <b id="pointCount">0</b></div>
     <button class="icon-btn" id="btnSwitch" title="切换小朋友"><span class="tic" data-ic="user" data-size="22"></span></button>
     <button class="icon-btn" id="btnEye" title="护眼模式"><span class="tic" data-ic="moon" data-size="22"></span></button>
-    <button class="icon-btn" id="btnSettings" title="设置"><span class="tic" data-ic="gear" data-size="22"></span></button>
+    <button class="icon-btn" id="btnSettings" title="长按 2 秒进入设置"><svg class="press-ring" viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="20"/><circle class="prog" cx="22" cy="22" r="20"/></svg><span class="tic" data-ic="gear" data-size="22"></span></button>
   </div>
 </header>
 
@@ -46,6 +50,7 @@
   <button class="tab active" data-view="home"><span class="tic" data-ic="home"></span>首页</button>
   <button class="tab" data-view="learn"><span class="tic" data-ic="book"></span>学习</button>
   <button class="tab" data-view="play"><span class="tic" data-ic="game"></span>乐园</button>
+  <button class="tab" data-view="dashboard"><span class="tic" data-ic="chart"></span>看板</button>
   <button class="tab" data-view="mine"><span class="tic" data-ic="gear"></span>我的</button>
 </nav>
 
@@ -55,10 +60,9 @@
 <section class="view active" id="view-home">
   <div class="hero">
     <div class="hero-text">
-      <h1 id="helloText">你好呀，小朋友！</h1>
+      <div class="greet-row"><span id="skyIcon" class="sky-icon"></span><h1 id="helloText">你好呀，小朋友！</h1></div>
       <p id="heroTip">今天有 <b>8</b> 个新字宝宝在等你哦～</p>
       <button class="btn btn-primary btn-xl" data-go="learn">开始今天的学习 →</button>
-      <button class="btn btn-ghost btn-mini" id="btnAiPlan"><span class="tic" data-ic="robot" data-size="18"></span> AI 推荐今日计划</button>
     </div>
     <div class="hero-art">
       <div class="hero-scene-wrap" id="heroScene"></div>
@@ -89,6 +93,15 @@
       <button class="quick-btn q2" data-go="learn" data-sub="story"><span class="tic" data-ic="book2" data-size="40"></span>每日故事</button>
       <button class="quick-btn q3" data-go="play"><span class="tic" data-ic="game" data-size="40"></span>乐园</button>
       <button class="quick-btn q4" data-go="mine"><span class="tic" data-ic="pen" data-size="40"></span>我的</button>
+    </div>
+  </div>
+
+  <div class="card ai-card" id="aiCard">
+    <div class="card-head"><h2><span class="tic" data-ic="robot" data-size="20"></span> AI 智能推荐</h2><span class="ai-sub">为你挑好的今日小任务</span></div>
+    <div class="ai-carousel-wrap">
+      <button class="arrow prev" id="aiPrev" aria-label="上一个">‹</button>
+      <div class="ai-carousel" id="aiCarousel"></div>
+      <button class="arrow next" id="aiNext" aria-label="下一个">›</button>
     </div>
   </div>
 
@@ -210,6 +223,29 @@
   <div id="parentBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
 </section>
 
+<!-- ============ 数据看板（游戏化学习仪表盘） ============ -->
+<section class="view" id="view-dashboard">
+  <div class="hub">
+    <div class="hub-head"><h2>📊 数据看板</h2><span>看看今天学得怎么样～</span></div>
+    <div class="dash-grid">
+      <div class="dash-card card">
+        <h3>🌍 实时在学小伙伴</h3>
+        <div class="dash-globe-box"><svg class="dash-globe" id="dashGlobe" viewBox="0 0 120 120"></svg></div>
+        <div class="dash-online">此刻有 <b id="dashOnline">0</b> 位小伙伴在和木木一起学</div>
+      </div>
+      <div class="dash-card card">
+        <h3>🎢 今日学习过山车</h3>
+        <div class="dash-coaster-box"><svg viewBox="0 0 320 120" preserveAspectRatio="none"><defs><linearGradient id="dashCoast" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7BD3B6"/><stop offset=".5" stop-color="#F9E076"/><stop offset="1" stop-color="#FFB88C"/></linearGradient></defs><path id="dashTrack" d="M10 100 Q60 30 110 80 T210 60 Q260 30 310 90" fill="none" stroke="url(#dashCoast)" stroke-width="7" stroke-linecap="round"/><g id="dashCar"><circle cx="0" cy="0" r="11" fill="#FFB88C" stroke="#e09a63" stroke-width="2"/><circle cx="-3" cy="-2" r="2.4" fill="#fff"/><circle cx="3" cy="-2" r="2.4" fill="#fff"/><path d="M-4 3 Q0 6 4 3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g></svg></div>
+        <div class="dash-pv">今日学习 <b id="dashPv">0</b> 次</div>
+      </div>
+      <div class="dash-card card dash-heat">
+        <h3>🫧 掌握度热力泡泡</h3>
+        <div class="dash-heatmap" id="dashHeatmap"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
 </main>
 
 </div><!-- /.app-body -->
@@ -224,31 +260,32 @@
 <div id="confetti"></div>
 
 <!-- 加载顺序：seed → db → account → api → 核心 → 各模块 -->
-<script src="js/seed.js?v=20260805q"></script>
-<script src="js/icons.js?v=20260805q"></script>
-<script src="js/db.js?v=20260805q"></script>
-<script src="js/account.js?v=20260805q"></script>
-<script src="js/api.js?v=20260805q"></script>
-<script src="js/emoji_map.js?v=20260805q"></script>
-<script src="js/vendor/jszip.min.js?v=20260805q"></script>
-<script src="js/online-tts.js?v=20260805q"></script>
-<script src="js/core.js?v=20260805q"></script>
-<script src="js/learn.js?v=20260805q"></script>
-<script src="js/exam.js?v=20260805q"></script>
-<script src="js/words.js?v=20260805q"></script>
-<script src="js/game.js?v=20260805q"></script>
-<script src="js/parent.js?v=20260805q"></script>
-<script src="js/honor.js?v=20260805q"></script>
-<script src="js/report.js?v=20260805q"></script>
-<script src="js/name.js?v=20260805q"></script>
+<script src="js/seed.js?v=20260805r"></script>
+<script src="js/icons.js?v=20260805r"></script>
+<script src="js/db.js?v=20260805r"></script>
+<script src="js/account.js?v=20260805r"></script>
+<script src="js/api.js?v=20260805r"></script>
+<script src="js/emoji_map.js?v=20260805r"></script>
+<script src="js/vendor/jszip.min.js?v=20260805r"></script>
+<script src="js/online-tts.js?v=20260805r"></script>
+<script src="js/core.js?v=20260805r"></script>
+<script src="js/learn.js?v=20260805r"></script>
+<script src="js/exam.js?v=20260805r"></script>
+<script src="js/words.js?v=20260805r"></script>
+<script src="js/game.js?v=20260805r"></script>
+<script src="js/parent.js?v=20260805r"></script>
+<script src="js/honor.js?v=20260805r"></script>
+<script src="js/report.js?v=20260805r"></script>
+<script src="js/name.js?v=20260805r"></script>
 <!-- 云端同步（Supabase）：UMD 全局变量 supabase；本地优先，未配置不影响使用 -->
-<script src="js/vendor/supabase.min.js?v=20260805q"></script>
+<script src="js/vendor/supabase.min.js?v=20260805r"></script>
 <!-- 部署期后端配置：填写一次即可让注册/登录直连后端，进度自动同步 -->
-<script src="js/cloud-config.js?v=20260805q"></script>
-<script src="js/cloud.js?v=20260805q"></script>
-<script src="js/story-data.js?v=20260805q"></script>
-<script src="js/story.js?v=20260805q"></script>
-<script src="js/pinyin.js?v=20260805q"></script>
-<script src="js/main.js?v=20260805q"></script>
+<script src="js/cloud-config.js?v=20260805r"></script>
+<script src="js/cloud.js?v=20260805r"></script>
+<script src="js/story-data.js?v=20260805r"></script>
+<script src="js/story.js?v=20260805r"></script>
+<script src="js/pinyin.js?v=20260805r"></script>
+<script src="js/dashboard.js?v=20260805r"></script>
+<script src="js/main.js?v=20260805r"></script>
 </body>
 </html>
