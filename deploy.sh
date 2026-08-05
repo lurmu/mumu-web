@@ -23,7 +23,7 @@ fi
 
 # ---------- 2. bump 版本号 ----------
 CUR=$(grep -oE '20260805[a-z]' index.html | sort -u | head -1)
-CURLET=$(echo "$CUR" | grep -oE "[a-z]$")
+CURLET=$(echo "$CUR" | grep -oE '[a-z]$')
 NEXTLET=$(python3 -c "
 c = '$CURLET'
 if c == 'z':
@@ -37,7 +37,7 @@ if [ "$NEXTLET" = "z" ] && [ "$CURLET" = "z" ]; then
 fi
 NEXT="${CUR%?}${NEXTLET}"
 echo "📦 版本号: $CUR → $NEXT"
-sed -i '' "s/$CUR/$NEXT/g" index.html
+sed -i '' "s/${CUR}/$NEXT/g" index.html
 echo "   ✓ 已更新 $(grep -c "$NEXT" index.html) 处"
 
 # ---------- 3. 提交 + 推送 ----------
