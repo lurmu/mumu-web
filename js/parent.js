@@ -279,53 +279,41 @@ async function loadParent() {
 async function renderCloud() {
   const box = document.getElementById('cloudBody');
   if (!box) return;
-  let cfg = {};
-  try { cfg = (await Db.idbGet('mumu_cloud_cfg')) || {}; } catch (e) {}
   const st = (window.Cloud ? Cloud.status() : { active: false, loggedIn: false });
-  const deployCfg = window.__SUPABASE_CONFIG;
-  const hasCfg = (!!cfg.url && !!cfg.anon) || (deployCfg && deployCfg.url && deployCfg.anon);
 
-  if (!hasCfg) {
+  // ① 后端连不上（断网 / Worker 未部署 / D1 未绑定）
+  if (!st.active) {
+    const note = (window.Cloud && Cloud.setupNote && Cloud.setupNote()) || 'offline';
     box.innerHTML = `
       <div class="card">
-        <div class="card-head"><h2>☁️ 云端同步（跨设备）</h2><span style="color:var(--ink-soft)">电脑手机同步进度</span></div>
+        <div class="card-head"><h2>☁️ 云端同步（跨设备）</h2><span style="color:#D07070">暂不可用</span></div>
         <p style="color:var(--ink-soft);line-height:1.6;margin-bottom:14px">
-          开启后，同一云端账号可在电脑、手机、平板上自动同步每个小朋友的学习进度（勋章、复习、测试全同步）。
-          本功能使用免费的 Supabase，你需要先建一个项目并把密钥填在下面。</p>
-        <div class="form-row"><label>项目 URL</label><input class="input" id="clUrl" placeholder="https://xxxx.supabase.co" value=""></div>
-        <div class="form-row"><label>anon 密钥</label><input class="input" id="clAnon" type="password" placeholder="eyJhbGciOi..." value=""></div>
+          ${note === 'no_db'
+            ? '云端数据库还没准备好（Worker 已上线，但没有绑定 D1 数据库）。请在项目里执行一次：<br><code>npx wrangler d1 create mumu-cloud</code> 并把 <b>database_id</b> 填进 <b>wrangler.toml</b>，然后 <code>npx wrangler deploy</code>。'
+            : '现在连不上云端（可能是断网，或本站还没部署到 Cloudflare Workers）。当前为<b>本机离线模式</b>，学习数据都存在这台设备上，一切功能照常使用。'}
+        </p>
         <div class="form-row"><label></label>
-          <button class="btn btn-primary btn-mini" id="clSave">保存并连接</button>
+          <button class="btn btn-primary btn-mini" id="clRetry">重新连接</button>
           <span id="clMsg" style="font-size:14px;color:var(--ink-soft)"></span>
         </div>
-        <details class="cloud-tip">
-          <summary>📋 怎么获取密钥？点开看 3 步</summary>
-          <ol style="line-height:1.8;color:var(--ink-soft);font-size:15px;padding-left:18px">
-            <li>打开 <b>supabase.com</b> 注册并新建一个项目（免费）。</li>
-            <li>左侧 <b>Project Settings → API</b>，复制 <b>Project URL</b> 和 <b>anon public</b> 密钥填上面。</li>
-            <li>左侧 <b>SQL Editor</b> 粘贴本项目 <b>supabase/schema.sql</b> 并执行（建表+权限）。</li>
-          </ol>
-        </details>
       </div>`;
-    const save = document.getElementById('clSave');
-    save.onclick = async () => {
-      const url = document.getElementById('clUrl').value.trim();
-      const anon = document.getElementById('clAnon').value.trim();
-      if (!url || !anon) { document.getElementById('clMsg').textContent = '请填完整'; document.getElementById('clMsg').style.color = '#D07070'; return; }
-      await Cloud.saveCfg({ url, anon });
-      const ok = await Cloud.init();
-      document.getElementById('clMsg').textContent = ok ? '✅ 已连接' : '❌ 连接失败（检查 URL/密钥）';
-      document.getElementById('clMsg').style.color = ok ? '#2E9E5B' : '#D07070';
+    document.getElementById('clRetry').onclick = async () => {
+      document.getElementById('clMsg').textContent = '连接中…';
+      await Cloud.init();
       renderCloud();
     };
     return;
   }
 
+  // ② 已连上后端，但还没登录家长账号
   if (!st.loggedIn) {
     box.innerHTML = `
       <div class="card">
-        <div class="card-head"><h2>☁️ 登录云端账号</h2><span style="color:#2E9E5B">已连接 Supabase ✓</span></div>
-        <p style="color:var(--ink-soft);margin-bottom:14px">用邮箱注册一个家长云端账号，登录后本机的小朋友进度会自动同步到云端。</p>
+        <div class="card-head"><h2>☁️ 登录云端账号</h2><span style="color:#2E9E5B">云端已就绪 ✓</span></div>
+        <p style="color:var(--ink-soft);line-height:1.6;margin-bottom:14px">
+          用<b>家长邮箱 + 密码</b>注册一个账号（不需要收验证码，填完立刻可用）。
+          登录后，本机每个小朋友的学习进度会自动同步到云端；
+          在手机 / 平板 / 另一台电脑上打开本站，用<b>同一个邮箱</b>登录即可继续学习。</p>
         <div class="form-row"><label>邮箱</label><input class="input" id="clEmail" type="email" placeholder="parent@qq.com"></div>
         <div class="form-row"><label>密码</label><input class="input" id="clPw" type="password" placeholder="至少 6 位"></div>
         <div class="form-row"><label></label>
@@ -333,30 +321,42 @@ async function renderCloud() {
           <button class="btn btn-mini btn-ghost" id="clReg">注册新账号</button>
           <span id="clMsg" style="font-size:14px;color:var(--ink-soft)"></span>
         </div>
-        <div class="form-row"><label></label>
-          <button class="btn btn-mini btn-ghost" id="clDisconnect" style="color:#999">断开 / 修改密钥</button>
-        </div>
       </div>`;
-    const msg = () => document.getElementById('clMsg');
     document.getElementById('clLogin').onclick = () => doCloudAuth('login');
     document.getElementById('clReg').onclick = () => doCloudAuth('register');
-    document.getElementById('clDisconnect').onclick = async () => { await Cloud.saveCfg({ url: '', anon: '' }); Cloud.init(); renderCloud(); };
     return;
   }
 
-  // 已登录
+  // ③ 已登录
   const acc = Account.current();
+  let cloudKids = [];
+  try { cloudKids = await Cloud.listChildren(); } catch (e) {}
   box.innerHTML = `
     <div class="card">
       <div class="card-head"><h2>☁️ 云端已同步</h2><span style="color:#2E9E5B">✓ 在线</span></div>
-      <p style="color:var(--ink-soft);margin-bottom:6px">已登录：<b>${esc(st.email)}</b></p>
-      <p style="color:var(--ink-soft);margin-bottom:14px">当前小朋友「${esc(acc ? acc.name : '—')}」的学习进度会在每次操作后自动同步到云端；在其它设备用同一账号登录即可继续。</p>
+      <p style="color:var(--ink-soft);margin-bottom:6px">已登录：<b>${esc(st.email)}</b>　云端小朋友：<b>${cloudKids.length}</b> 位</p>
+      <p style="color:var(--ink-soft);margin-bottom:14px">当前小朋友「${esc(acc ? acc.name : '—')}」的学习进度会在每次操作后自动同步到云端；换设备打开本站，用同一邮箱登录即可继续。</p>
       <div class="form-row"><label></label>
         <button class="btn btn-primary btn-mini" id="clSync">立即同步当前进度</button>
+        <button class="btn btn-mini btn-ghost" id="clPwd">修改密码</button>
         <button class="btn btn-mini btn-ghost" id="clLogout" style="color:#999">退出登录</button>
         <span id="clMsg" style="font-size:14px;color:var(--ink-soft)"></span>
       </div>
     </div>`;
+  document.getElementById('clPwd').onclick = () => {
+    modal(`<div class="create-box">
+      <h3>🔑 修改云端密码</h3>
+      <label class="cr-label">原密码</label><input class="input" id="pwOld" type="password">
+      <label class="cr-label">新密码（至少 6 位）</label><input class="input" id="pwNew" type="password">
+      <div class="modal-foot" style="justify-content:center"><button class="btn btn-primary" id="pwOk">确定</button></div>
+    </div>`);
+    document.getElementById('pwOk').onclick = async () => {
+      try {
+        await Cloud.changePassword(document.getElementById('pwOld').value, document.getElementById('pwNew').value);
+        closeModal(); toast('✅ 密码已修改');
+      } catch (e) { toast('❌ ' + (e.message || e)); }
+    };
+  };
   document.getElementById('clSync').onclick = async () => {
     if (!acc) { toast('先选择一个小朋友'); return; }
     try { await Cloud.pushNow(acc); document.getElementById('clMsg').textContent = '✅ 已同步到云端'; document.getElementById('clMsg').style.color = '#2E9E5B'; }

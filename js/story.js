@@ -192,9 +192,9 @@ function loadStory() {
   // 暴露给全局 stopAllSpeech：切菜单/点下一个时立即停掉故事朗读
   window.__stopStory = () => { if (player) { try { player.stop(); } catch (e) {} player = null; } };
   let aiReason = '';
+  let userPicked = false;   // 用户是否手动选过故事（选过之后 AI 推荐不再覆盖）
   let curAge = 'all';   // 当前年龄段筛选：'all' | '3-4' | '5-6' | '7-8'
 
-  const reads = getReads();
   // 年龄段筛选 tab（含全部）
   const AGE_TABS = [
     { k: 'all', label: '🌟 全部' },
@@ -212,25 +212,33 @@ function loadStory() {
   }
 
   // 渲染下拉框选项（原生 select，选项随年龄 tab 变化）
+  // 关键：首项是「占位项」，且每次选完立刻把 select 复位到占位项——
+  // 否则选中值与当前值相同（尤其是列表第一篇）时浏览器不会触发 change，会出现「选了没反应」。
   function renderPicker() {
     const list = filteredList();
     if (!list.length) {
       pickerEl.innerHTML = '<div class="story-empty">这个年龄段的故事还没有哦～</div>';
       return;
     }
+    const rd = getReads();
     const opts = list.map(({ s, i }) =>
-      `<option value="${i}"${i === currentIdx ? ' selected' : ''}>${esc(s.title)}${reads[i] ? '（已读' + reads[i] + '次）' : ''}</option>`
+      `<option value="${i}">${i === currentIdx ? '📖 ' : ''}${esc(s.title)}${rd[i] ? '（已读' + rd[i] + '次）' : ''}</option>`
     ).join('');
-    pickerEl.innerHTML = `<select class="story-select" id="storySelect" aria-label="选择故事">${opts}</select>`;
+    pickerEl.innerHTML = `<select class="story-select" id="storySelect" aria-label="选择故事">` +
+      `<option value="" selected>👉 点这里选故事（共 ${list.length} 篇）</option>${opts}</select>`;
     const sel = document.getElementById('storySelect');
-    sel.onchange = () => {
+    const choose = () => {
+      if (sel.value === '') return;
       const idx = Number(sel.value);
-      if (idx === currentIdx) return;
+      if (!STORIES[idx]) return;
+      sel.value = '';        // 立刻复位：下次再选同一篇仍能触发 change
+      userPicked = true;     // 用户已手选 → 之后 AI 推荐不再覆盖
       currentIdx = idx;
       aiReason = '';
       collapsePicker();      // 选择成功 → 折叠下拉区
       renderReader(idx);
     };
+    sel.onchange = choose;
   }
 
   // 折叠选择区：只留「换一篇」按钮，故事正文占满
@@ -286,7 +294,9 @@ function loadStory() {
   renderPicker();
 
   // AI 推荐今日故事（异步，成功则切到推荐篇并提示理由）
+  // 注意：若用户已经自己选了一篇，绝不覆盖（否则会出现「刚选的那篇被顶掉」）
   storyAiPick().then(pick => {
+    if (userPicked) return;
     if (pick.idx !== currentIdx) {
       currentIdx = pick.idx;
       aiReason = pick.reason || '';
@@ -304,7 +314,8 @@ function loadStory() {
       const opt = sel.querySelector(`option[value="${idx}"]`);
       if (opt) {
         const base = STORIES[idx] ? STORIES[idx].title : '';
-        opt.textContent = `${base}${getReads()[idx] ? '（已读' + getReads()[idx] + '次）' : ''}`;
+        const n = getReads()[idx];
+        opt.textContent = `${idx === currentIdx ? '📖 ' : ''}${base}${n ? '（已读' + n + '次）' : ''}`;
       }
     }
   }
@@ -317,7 +328,7 @@ function loadStory() {
     if (player) { player.stop(); player = null; }
     readerEl.innerHTML = `
       <h3 class="story-title">《${esc(s.title)}》${aiReason ? `<span class="story-ai-reason">🤖 ${esc(aiReason)}</span>` : ''}</h3>
-      <div class="story-body" id="storyBody">${paras}</div>
+      <div class="story-body" id="storyTextBody">${paras}</div>
       <div class="story-actions" id="storyActions">
         <button class="btn btn-primary btn-xl" id="btnPlayStory">▶ 朗读故事</button>
         <button class="btn btn-xl" id="btnPauseStory" style="display:none">⏸ 暂停</button>

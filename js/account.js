@@ -215,11 +215,14 @@ const Account = (function () {
     document.getElementById('rgOk').onclick = () => createLocalGo(onEnter, pick);
   }
 
-  /* 云端未就绪时的提示横幅（表缺失 / 邮箱确认未关） */
+  /* 云端未就绪时的提示横幅 */
   function cloudWarnHtml() {
-    if (!(window.Cloud && Cloud.active())) return '';
-    if (Cloud.setupNote && Cloud.setupNote() === 'no_table') {
-      return `<div class="cloud-warn">⚠️ 云端同步未生效：请在 Supabase 控制台 SQL Editor 粘贴运行项目里的 <b>supabase/schema.sql</b>，并到 Authentication → Providers → Email 关闭「邮箱确认」。当前已降级为本地模式（数据仅存本设备）。</div>`;
+    const note = (window.Cloud && Cloud.setupNote && Cloud.setupNote()) || '';
+    if (note === 'no_db') {
+      return `<div class="cloud-warn">⚠️ 云端同步暂未开启：服务器还没绑定数据库，现在是本地模式（数据只存这台设备）。</div>`;
+    }
+    if (note === 'offline' && !(window.Cloud && Cloud.active())) {
+      return `<div class="cloud-warn">📴 现在连不上云端，已切换为本地模式，学习一切照常；联网后重新登录即可同步。</div>`;
     }
     return '';
   }
@@ -232,17 +235,24 @@ const Account = (function () {
     const pin = (document.getElementById('rgPin').value || '').trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { toast('请填写正确的邮箱'); return; }
     if (pw.length < 6) { toast('密码至少 6 位'); return; }
-    // 先注册 / 登录云端账号（后端已部署才会进入本页）
+    // 注册云端账号（注册即登录，无需邮箱验证码）
     try {
       await Cloud.signUp(email, pw);
-      try { await Cloud.signIn(email, pw); } catch (_e) { /* 可能需要邮件确认 */ }
     } catch (e) {
       const msg = (e && e.message) || '';
-      if (/already registered|already been registered|User already|already exists/i.test(msg)) {
-        try { await Cloud.signIn(email, pw); }
-        catch (e2) { toast('该邮箱已注册，但登录失败：' + (e2.message || e2)); return; }
-      } else if (/not confirmed|confirm your (e-)?mail|email/i.test(msg)) {
-        toast('注册成功，但邮箱尚未确认：请到邮箱点击确认链接后再登录（或在 Supabase 关闭邮箱确认）');
+      const code = (e && e.code) || '';
+      if (code === 'email_taken' || /already exists|已注册/i.test(msg)) {
+        // 邮箱已注册 → 当作登录：密码对则直接恢复云端档案
+        try {
+          await Cloud.signIn(email, pw);
+          const merged = await Cloud.syncAccounts();
+          const first = (merged && merged[0]) ? merged[0] : null;
+          if (first) {
+            await setCurrent(first); hideLogin(); onEnter(first);
+            toast('该邮箱已注册，已为你登录并恢复云端进度');
+            return;
+          }
+        } catch (e2) { toast('该邮箱已注册，但密码不对：' + ((e2 && e2.message) || e2)); return; }
       } else {
         toast('云端注册失败，已改为本地创建：' + (msg || '网络错误'));
       }
@@ -250,7 +260,7 @@ const Account = (function () {
     const acc = await create(name, pick, pin);   // create 内部会把档案上传到云端（已登录时）
     await setCurrent(acc); hideLogin(); onEnter(acc);
     if (Cloud.loggedIn()) toast('🎉 注册成功，进度会自动同步到云端');
-    else toast('已创建档案，邮箱确认后重新登录即可开启同步');
+    else toast('已创建本地档案，联网后在「家长中心 → 云端同步」登录即可开启同步');
   }
 
   async function loginGo(onEnter) {

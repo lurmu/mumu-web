@@ -9,3 +9,10 @@ compatibility_date = "2024-11-01"
 [assets]
 directory = "./"
 binding = "ASSETS"
+
+# 云端账号 + 跨设备同步数据库（D1 / SQLite）
+# 初始化表结构：npx wrangler d1 execute mumu-cloud --remote --file=./worker/schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "mumu-cloud"
+database_id = "5c33f244-1a33-45f7-991d-80af68fd1ff4"
