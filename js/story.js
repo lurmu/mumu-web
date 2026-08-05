@@ -203,28 +203,62 @@ function loadStory() {
 
   function ageOf(s) { return s.age || '5-6'; }   // 内置 7 篇无 age 字段，默认 5-6
 
-  function renderPicker() {
-    // 按年龄段过滤
-    const list = STORIES.map((s, i) => ({ s, i }))
+  // 当前年龄段过滤后的故事列表
+  function filteredList() {
+    return STORIES.map((s, i) => ({ s, i }))
       .filter(x => curAge === 'all' || ageOf(x.s) === curAge);
-    const cardsHtml = list.map(({ s, i }) => `
-      <button class="story-card${i === currentIdx ? ' active' : ''}" data-idx="${i}">
-        <span class="sc-emo">${esc(s.emo || '📖')}</span>
-        <span class="sc-name">${esc(s.title)}</span>
-        <span class="sc-meta">${esc(s.age ? s.age + '岁 · ' : '')}${esc(s.src || '经典')}${reads[i] ? ' · 📖' + reads[i] : ''}</span>
-      </button>`).join('');
-    pickerEl.innerHTML = cardsHtml;
-    // 空态
-    if (!list.length) pickerEl.innerHTML = '<div class="story-empty">这个年龄段的故事还没有哦～</div>';
+  }
+
+  // 渲染下拉框选项（原生 select，选项随年龄 tab 变化）
+  function renderPicker() {
+    const list = filteredList();
+    if (!list.length) {
+      pickerEl.innerHTML = '<div class="story-empty">这个年龄段的故事还没有哦～</div>';
+      return;
+    }
+    const opts = list.map(({ s, i }) =>
+      `<option value="${i}"${i === currentIdx ? ' selected' : ''}>${esc(s.title)}${reads[i] ? '（已读' + reads[i] + '次）' : ''}</option>`
+    ).join('');
+    pickerEl.innerHTML = `<select class="story-select" id="storySelect" aria-label="选择故事">${opts}</select>`;
+    const sel = document.getElementById('storySelect');
+    sel.onchange = () => {
+      const idx = Number(sel.value);
+      if (idx === currentIdx) return;
+      currentIdx = idx;
+      aiReason = '';
+      collapsePicker();      // 选择成功 → 折叠下拉区
+      renderReader(idx);
+    };
+  }
+
+  // 折叠选择区：只留「换一篇」按钮，故事正文占满
+  function collapsePicker() {
+    const wrap = document.getElementById('storyPickerWrap');
+    const btn = document.getElementById('btnStorySwitch');
+    if (wrap) wrap.style.display = 'none';
+    if (btn) btn.style.display = '';
+  }
+
+  // 展开选择区：显示年龄 tab + 下拉框
+  function expandPicker() {
+    const wrap = document.getElementById('storyPickerWrap');
+    const btn = document.getElementById('btnStorySwitch');
+    if (wrap) wrap.style.display = '';
+    if (btn) btn.style.display = 'none';
+    const ageTabsEl = document.getElementById('storyAgeTabs');
+    if (ageTabsEl) ageTabsEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   host.innerHTML = `
     <div class="card story-card-wrap">
       <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
-      <div class="story-age-tabs" id="storyAgeTabs">
-        ${AGE_TABS.map(t => `<button class="age-tab${t.k === curAge ? ' active' : ''}" data-age="${t.k}">${t.label}</button>`).join('')}
+      <div class="story-picker-wrap" id="storyPickerWrap">
+        <div class="story-age-tabs" id="storyAgeTabs">
+          ${AGE_TABS.map(t => `<button class="age-tab${t.k === curAge ? ' active' : ''}" data-age="${t.k}">${t.label}</button>`).join('')}
+        </div>
+        <div class="story-picker" id="storyPicker"></div>
       </div>
-      <div class="story-picker" id="storyPicker"></div>
+      <button class="btn btn-blue btn-story-switch" id="btnStorySwitch" style="display:none">🔄 换一篇故事</button>
       <div id="storyReader"></div>
       <div class="story-quiz" id="storyQuiz" style="display:none"></div>
     </div>`;
@@ -232,8 +266,12 @@ function loadStory() {
   const readerEl = document.getElementById('storyReader');
   const quizEl = document.getElementById('storyQuiz');
   const pickerEl = document.getElementById('storyPicker');
+  document.getElementById('btnStorySwitch').onclick = () => {
+    renderPicker();
+    expandPicker();
+  };
 
-  // 年龄段 tab 切换
+  // 年龄段 tab 切换：重新渲染下拉框选项
   const ageTabs = document.getElementById('storyAgeTabs');
   if (ageTabs) ageTabs.addEventListener('click', e => {
     const tab = e.target.closest('.age-tab');
@@ -250,14 +288,23 @@ function loadStory() {
     if (pick.idx !== currentIdx) {
       currentIdx = pick.idx;
       aiReason = pick.reason || '';
-      pickerEl.querySelectorAll('.story-card').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === pick.idx));
+      const sel = document.getElementById('storySelect');
+      if (sel) sel.value = String(pick.idx);
+      collapsePicker();
       renderReader(pick.idx);
     }
   });
 
   function refreshChip(idx) {
-    const chip = pickerEl.querySelector(`.story-card[data-idx="${idx}"] .sc-meta`);
-    if (chip) chip.textContent = `📖 ${getReads()[idx] || 0} 次${idx === todayIdx ? ' · 今日' : ''}`;
+    // 下拉模式：更新对应 option 文本里的已读次数
+    const sel = document.getElementById('storySelect');
+    if (sel) {
+      const opt = sel.querySelector(`option[value="${idx}"]`);
+      if (opt) {
+        const base = STORIES[idx] ? STORIES[idx].title : '';
+        opt.textContent = `${base}${getReads()[idx] ? '（已读' + getReads()[idx] + '次）' : ''}`;
+      }
+    }
   }
 
   function renderReader(idx) {
@@ -332,18 +379,11 @@ function loadStory() {
   }
 
   // 点击切换故事（事件委托，切换时停止当前朗读并刷新阅读区）
-  pickerEl.addEventListener('click', e => {
-    const card = e.target.closest('.story-card');
-    if (!card) return;
-    const idx = Number(card.dataset.idx);
-    if (idx === currentIdx) return;
-    currentIdx = idx;
-    aiReason = '';
-    pickerEl.querySelectorAll('.story-card').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === idx));
-    renderReader(idx);
-  });
+  // 下拉框已由 renderPicker 绑定 onchange，无需事件委托
 
   renderReader(currentIdx);
+  // 首屏保持选择区展开：默认展示今日推荐篇，孩子可先选别的再看
+  expandPicker();
 }
 
 function revealQuiz(s) {
