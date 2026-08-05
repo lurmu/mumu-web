@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>木木识字 · 儿童识字工作台</title>
-<link rel="stylesheet" href="css/style.css?v=20260805l">
+<link rel="stylesheet" href="css/style.css?v=20260805m">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><circle cx='24' cy='26' r='15' fill='%239AD9AE' stroke='%234FA876' stroke-width='3'/><path d='M24 11 V6' stroke='%236B4A2B' stroke-width='3' stroke-linecap='round'/><path d='M24 9 C20 6 15 7 14 11 C19 12 23 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><path d='M24 9 C28 6 33 7 34 11 C29 12 25 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><circle cx='19' cy='25' r='2.4' fill='%233A322C'/><circle cx='29' cy='25' r='2.4' fill='%233A322C'/><circle cx='15.5' cy='29' r='2.2' fill='%23FFB3C7'/><circle cx='32.5' cy='29' r='2.2' fill='%23FFB3C7'/><path d='M20 30 C22 33 26 33 28 30' stroke='%233A322C' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>">
 </head>
 <body data-theme="macaron">
@@ -93,9 +93,9 @@
 <!-- ============ 学习（汉字 + 拼音 + 故事 三合一） ============ -->
 <section class="view" id="view-learn">
   <div class="learn-mode" id="learnMode">
-    <button class="lm-btn active" data-m="hanzi"><span class="tic" data-ic="book"></span>📚 汉字</button>
-    <button class="lm-btn" data-m="pinyin"><span class="tic" data-ic="pinyin"></span>🔤 拼音</button>
-    <button class="lm-btn" data-m="story"><span class="tic" data-ic="book2"></span>📖 故事</button>
+    <button class="lm-btn active" data-m="hanzi"><span class="lm-emo">📚</span>汉字<span class="lm-tag">认字 · 组词 · 描红</span></button>
+    <button class="lm-btn" data-m="pinyin"><span class="lm-emo">🔤</span>拼音<span class="lm-tag">声母 · 韵母 · 声调</span></button>
+    <button class="lm-btn" data-m="story"><span class="lm-emo">📖</span>故事<span class="lm-tag">经典童话 · 每日一篇</span></button>
   </div>
 
   <div id="hanziPane">
@@ -220,30 +220,31 @@
 <div id="confetti"></div>
 
 <!-- 加载顺序：seed → db → account → api → 核心 → 各模块 -->
-<script src="js/seed.js?v=20260805l"></script>
-<script src="js/icons.js?v=20260805l"></script>
-<script src="js/db.js?v=20260805l"></script>
-<script src="js/account.js?v=20260805l"></script>
-<script src="js/api.js?v=20260805l"></script>
-<script src="js/emoji_map.js?v=20260805l"></script>
-<script src="js/vendor/jszip.min.js?v=20260805l"></script>
-<script src="js/online-tts.js?v=20260805l"></script>
-<script src="js/core.js?v=20260805l"></script>
-<script src="js/learn.js?v=20260805l"></script>
-<script src="js/exam.js?v=20260805l"></script>
-<script src="js/words.js?v=20260805l"></script>
-<script src="js/game.js?v=20260805l"></script>
-<script src="js/parent.js?v=20260805l"></script>
-<script src="js/honor.js?v=20260805l"></script>
-<script src="js/report.js?v=20260805l"></script>
-<script src="js/name.js?v=20260805l"></script>
+<script src="js/seed.js?v=20260805m"></script>
+<script src="js/icons.js?v=20260805m"></script>
+<script src="js/db.js?v=20260805m"></script>
+<script src="js/account.js?v=20260805m"></script>
+<script src="js/api.js?v=20260805m"></script>
+<script src="js/emoji_map.js?v=20260805m"></script>
+<script src="js/vendor/jszip.min.js?v=20260805m"></script>
+<script src="js/online-tts.js?v=20260805m"></script>
+<script src="js/core.js?v=20260805m"></script>
+<script src="js/learn.js?v=20260805m"></script>
+<script src="js/exam.js?v=20260805m"></script>
+<script src="js/words.js?v=20260805m"></script>
+<script src="js/game.js?v=20260805m"></script>
+<script src="js/parent.js?v=20260805m"></script>
+<script src="js/honor.js?v=20260805m"></script>
+<script src="js/report.js?v=20260805m"></script>
+<script src="js/name.js?v=20260805m"></script>
 <!-- 云端同步（Supabase）：UMD 全局变量 supabase；本地优先，未配置不影响使用 -->
-<script src="js/vendor/supabase.min.js?v=20260805l"></script>
+<script src="js/vendor/supabase.min.js?v=20260805m"></script>
 <!-- 部署期后端配置：填写一次即可让注册/登录直连后端，进度自动同步 -->
-<script src="js/cloud-config.js?v=20260805l"></script>
-<script src="js/cloud.js?v=20260805l"></script>
-<script src="js/story.js?v=20260805l"></script>
-<script src="js/pinyin.js?v=20260805l"></script>
-<script src="js/main.js?v=20260805l"></script>
+<script src="js/cloud-config.js?v=20260805m"></script>
+<script src="js/cloud.js?v=20260805m"></script>
+<script src="js/story.js?v=20260805m"></script>
+<script src="js/story-data.js?v=20260805m"></script>
+<script src="js/pinyin.js?v=20260805m"></script>
+<script src="js/main.js?v=20260805m"></script>
 </body>
 </html>

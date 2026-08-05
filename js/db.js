@@ -61,8 +61,10 @@ CREATE TABLE IF NOT EXISTS review_state (
     total_wrong   INTEGER NOT NULL DEFAULT 0,
     is_weak       INTEGER NOT NULL DEFAULT 0,
     first_learned TEXT NOT NULL,
-    last_review   TEXT
+    last_review   TEXT,
+    mastery       INTEGER
 );
+/* 兼容旧库：老库没有 mastery 列则补上（ALTER TABLE 后所有学习进度保留） */
 CREATE INDEX IF NOT EXISTS idx_words_grade ON words(grade);
 CREATE INDEX IF NOT EXISTS idx_lr_date ON learning_record(date);
 CREATE INDEX IF NOT EXISTS idx_rs_next ON review_state(next_review);
@@ -118,6 +120,14 @@ CREATE INDEX IF NOT EXISTS idx_rs_next ON review_state(next_review);
   }
 
   const CUR_SEED_VERSION = (typeof SEED_VERSION !== 'undefined') ? SEED_VERSION : 1;
+
+  /* 兼容旧库：review_state 补 mastery 列（老库无此列，ALTER 后学习进度保留） */
+  function migrateReviewMastery() {
+    try {
+      const cols = _db.exec('PRAGMA table_info(review_state)')[0].values.map(r => r[1]);
+      if (!cols.includes('mastery')) _db.run('ALTER TABLE review_state ADD COLUMN mastery INTEGER');
+    } catch (e) { /* 忽略：表不存在或已迁移 */ }
+  }
 
   /* 词库升级：按「字」比对，新增缺字、修正拼音/组词/年级；
      words.id 不变，review_state / learning_record 里的学习进度全部保留。
@@ -197,6 +207,7 @@ CREATE INDEX IF NOT EXISTS idx_rs_next ON review_state(next_review);
       if (buf) {
         _db = new lib.Database(new Uint8Array(buf));
         _db.run(SCHEMA);                       // 补齐可能缺失的表/索引
+        migrateReviewMastery();                // 兼容旧库：补 mastery 列
         for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
           _db.run('INSERT OR IGNORE INTO user_settings(key,value) VALUES (?,?)', [k, v]);
         }

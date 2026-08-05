@@ -1,10 +1,10 @@
-/* ============ 木木识字 · 每日故事（安徒生童话） ============
+/* ============ 木木识字 · 每日故事（国内外经典，按年龄分级） ============
    说明：
-   - 故事均为安徒生（H.C. Andersen）经典童话的中文版本，情节忠实原著，未作随意改写。
-   - 默认按「年内第几天」推荐当日一篇，同时支持在 7 篇中自由选择任意一篇朗读。
-   - 朗读使用与汉字发音完全一致的「微软·云夏 儿童音」整句音频包（audio/stories/，edge-tts 预生成），
-     句子整句播放自然连贯；未覆盖句子退回整词/单字。支持 暂停 / 继续 / 重读；每篇完整读完会累计「阅读次数」（按当前小朋友账号存本地）。
-   - 读完后出现 3 道理解题，巩固记忆。
+   - 内置 7 篇安徒生经典 + story-data.js 扩充 102 篇（国内外经典，3-4/5-6/7-8 三个年龄段）。
+   - 支持按年龄段筛选，故事卡片排版，自由选择任意一篇朗读。
+   - 朗读使用与汉字发音完全一致的「云夏 儿童音」整句音频包 + 豆包在线整句合成，
+     句子整句播放自然连贯；未覆盖句子退回整词/单字。支持 暂停 / 继续 / 重读。
+   - 读完后出现 3 道理解题，巩固记忆。每篇完整读完累计「阅读次数」（按账号存本地）。
 */
 const STORIES = [
   {
@@ -189,18 +189,41 @@ function loadStory() {
   let currentIdx = todayIdx;
   let player = null;
   let aiReason = '';
+  let curAge = 'all';   // 当前年龄段筛选：'all' | '3-4' | '5-6' | '7-8'
 
   const reads = getReads();
-  const pickerHtml = STORIES.map((st, i) => `
-    <button class="story-chip${i === currentIdx ? ' active' : ''}" data-idx="${i}">
-      <span class="chip-title">${esc(st.title)}</span>
-      <span class="chip-reads">📖 ${reads[i] || 0} 次${i === todayIdx ? ' · 今日' : ''}</span>
-    </button>`).join('');
+  // 年龄段筛选 tab（含全部）
+  const AGE_TABS = [
+    { k: 'all', label: '🌟 全部' },
+    { k: '3-4', label: '🐣 3-4岁' },
+    { k: '5-6', label: '🐥 5-6岁' },
+    { k: '7-8', label: '🦅 7-8岁' },
+  ];
+
+  function ageOf(s) { return s.age || '5-6'; }   // 内置 7 篇无 age 字段，默认 5-6
+
+  function renderPicker() {
+    // 按年龄段过滤
+    const list = STORIES.map((s, i) => ({ s, i }))
+      .filter(x => curAge === 'all' || ageOf(x.s) === curAge);
+    const cardsHtml = list.map(({ s, i }) => `
+      <button class="story-card${i === currentIdx ? ' active' : ''}" data-idx="${i}">
+        <span class="sc-emo">${esc(s.emo || '📖')}</span>
+        <span class="sc-name">${esc(s.title)}</span>
+        <span class="sc-meta">${esc(s.age ? s.age + '岁 · ' : '')}${esc(s.src || '经典')}${reads[i] ? ' · 📖' + reads[i] : ''}</span>
+      </button>`).join('');
+    pickerEl.innerHTML = cardsHtml;
+    // 空态
+    if (!list.length) pickerEl.innerHTML = '<div class="story-empty">这个年龄段的故事还没有哦～</div>';
+  }
 
   host.innerHTML = `
     <div class="card story-card-wrap">
       <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
-      <div class="story-picker" id="storyPicker">${pickerHtml}</div>
+      <div class="story-age-tabs" id="storyAgeTabs">
+        ${AGE_TABS.map(t => `<button class="age-tab${t.k === curAge ? ' active' : ''}" data-age="${t.k}">${t.label}</button>`).join('')}
+      </div>
+      <div class="story-picker" id="storyPicker"></div>
       <div id="storyReader"></div>
       <div class="story-quiz" id="storyQuiz" style="display:none"></div>
     </div>`;
@@ -209,18 +232,30 @@ function loadStory() {
   const quizEl = document.getElementById('storyQuiz');
   const pickerEl = document.getElementById('storyPicker');
 
+  // 年龄段 tab 切换
+  const ageTabs = document.getElementById('storyAgeTabs');
+  if (ageTabs) ageTabs.addEventListener('click', e => {
+    const tab = e.target.closest('.age-tab');
+    if (!tab) return;
+    curAge = tab.dataset.age;
+    ageTabs.querySelectorAll('.age-tab').forEach(t => t.classList.toggle('active', t === tab));
+    renderPicker();
+  });
+
+  renderPicker();
+
   // AI 推荐今日故事（异步，成功则切到推荐篇并提示理由）
   storyAiPick().then(pick => {
     if (pick.idx !== currentIdx) {
       currentIdx = pick.idx;
       aiReason = pick.reason || '';
-      pickerEl.querySelectorAll('.story-chip').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === pick.idx));
+      pickerEl.querySelectorAll('.story-card').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === pick.idx));
       renderReader(pick.idx);
     }
   });
 
   function refreshChip(idx) {
-    const chip = pickerEl.querySelector(`.story-chip[data-idx="${idx}"] .chip-reads`);
+    const chip = pickerEl.querySelector(`.story-card[data-idx="${idx}"] .sc-meta`);
     if (chip) chip.textContent = `📖 ${getReads()[idx] || 0} 次${idx === todayIdx ? ' · 今日' : ''}`;
   }
 
@@ -297,12 +332,13 @@ function loadStory() {
 
   // 点击切换故事（事件委托，切换时停止当前朗读并刷新阅读区）
   pickerEl.addEventListener('click', e => {
-    const chip = e.target.closest('.story-chip');
-    if (!chip) return;
-    const idx = Number(chip.dataset.idx);
+    const card = e.target.closest('.story-card');
+    if (!card) return;
+    const idx = Number(card.dataset.idx);
     if (idx === currentIdx) return;
     currentIdx = idx;
-    pickerEl.querySelectorAll('.story-chip').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === idx));
+    aiReason = '';
+    pickerEl.querySelectorAll('.story-card').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === idx));
     renderReader(idx);
   });
 
@@ -358,3 +394,8 @@ function revealQuiz(s) {
 }
 
 VIEW_INIT.story = loadStory;
+
+/* ---------- 合并扩充故事库（story-data.js，按 window.STORY_EXTRA 加载） ---------- */
+if (window.STORY_EXTRA && Array.isArray(window.STORY_EXTRA)) {
+  STORIES.push(...window.STORY_EXTRA);
+}

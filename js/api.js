@@ -207,10 +207,22 @@ const Api = (function () {
   function learnFinish(body) {
     const wid = int(body.word_id);
     const wrong = int(body.wrong, 0);
+    const mastery = int(body.mastery, -1);     // -1 = 旧版未传
+    const level = body.level || (mastery >= 80 ? 'mastered' : (mastery >= 40 ? 'learning' : 'weak'));
     const exist = Q('SELECT * FROM review_state WHERE word_id=?', [wid])[0];
     if (!exist) {
-      RUN('INSERT INTO review_state(word_id,stage,next_review,wrong_streak,total_correct,total_wrong,is_weak,first_learned,last_review) VALUES (?,?,?,?,?,?,?,?,?)',
-        [wid, 1, daysLater(1), 0, 1, wrong, wrong >= 2 ? 1 : 0, today(), today()]);
+      // 新学：根据掌握度决定初始 stage 与薄弱标记（掌握 → 2 天后再复习，薄弱 → 明天且 is_weak）
+      const mStage = level === 'mastered' ? 2 : 1;
+      const mWeak = (level === 'weak' || wrong >= 2) ? 1 : 0;
+      const mNext = level === 'mastered' ? daysLater(EBBINGHAUS[2]) : daysLater(1);
+      RUN('INSERT INTO review_state(word_id,stage,next_review,wrong_streak,total_correct,total_wrong,is_weak,first_learned,last_review,mastery) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        [wid, mStage, mNext, 0, 1, wrong, mWeak, today(), today(), mastery >= 0 ? mastery : null]);
+    } else {
+      // 已存在（复习过）的字：掌握度只影响薄弱标记，不重复累加 stage
+      if (mastery >= 0) {
+        RUN('UPDATE review_state SET mastery=?, is_weak=? WHERE word_id=?',
+          [mastery, (level === 'weak') ? 1 : exist.is_weak, wid]);
+      }
     }
     RUN('INSERT INTO learning_record(word_id,date,correct_count,wrong_count,source) VALUES (?,?,?,?,?)',
       [wid, today(), 1, wrong, 'learn']);

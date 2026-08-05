@@ -4,7 +4,8 @@ const Learn = {
   phase: 'learn',                       // 'review' | 'learn'
   mode: 'hanzi',                         // 'hanzi' | 'pinyin'（今日学习内二选一）
   aiToday: false,                       // 由「AI 推荐今日计划」置位，本次进入生效
-  reviewQs: [], reviewIdx: 0, reviewRight: 0, reviewWrong: 0, reviewWrongChars: [], locked: false
+  reviewQs: [], reviewIdx: 0, reviewRight: 0, reviewWrong: 0, reviewWrongChars: [], locked: false,
+  mastery: null,                         // 当前字掌握度采集：{ recog, read, word, trace }（0~满分）
 };
 
 /* 可选：在线时加载 hanzi-writer 获得真实笔顺动画，离线自动降级为描红 */
@@ -235,6 +236,10 @@ function renderLearn() {
   });
 
   const steps = [stepRead, stepFollow, stepWords, stepTrace];
+  // 每字开始学习时重置掌握度采集
+  if (!Learn.mastery || Learn.mastery._wid !== w.id) {
+    Learn.mastery = { _wid: w.id, recog: 0, read: 0, word: 0, trace: 0, done: {} };
+  }
   box.innerHTML = '';
   steps[Learn.step](box, w);
   $('#btnNextStep').textContent = Learn.step === 3 ? '学会啦，下一个 ✓' : '下一步 →';
@@ -259,9 +264,18 @@ function stepRead(box, w) {
         </div>
         <div class="speak-hint">👆 点大字听发音</div>
       </div>
+    </div>
+    <div class="mastery-row">
+      <button class="btn btn-green btn-mastery" id="btnRecog">✅ 我认识这个字</button>
     </div>`));
   const bc = $('#bigChar', box);
   bc.onclick = () => { bc.classList.remove('pop'); void bc.offsetWidth; bc.classList.add('pop'); speak(w.char); };
+  $('#btnRecog', box).onclick = () => {
+    if (Learn.mastery.done.recog) return;
+    Learn.mastery.done.recog = true; Learn.mastery.recog = 30;
+    const b = $('#btnRecog', box); b.disabled = true; b.textContent = '✅ 认识啦 +30';
+    toast('认字 ✓ +30');
+  };
   speak(w.char);
 }
 
@@ -276,6 +290,9 @@ function stepFollow(box, w) {
         <button class="btn btn-yellow" id="btnPlay3">${svgIcon('slow',20)} 慢速三遍</button>
       </div>
       <div class="speak-hint">跟着念一遍：<b>${esc(w.char)}</b>，${esc(w.pinyin)}</div>
+    </div>
+    <div class="mastery-row">
+      <button class="btn btn-green btn-mastery" id="btnReadSelf">🗣️ 我会读啦</button>
     </div>`));
   $('#bigChar2', box).onclick = () => speak(w.char);
   $('#btnPlay1', box).onclick = () => speak(w.char);
@@ -283,6 +300,12 @@ function stepFollow(box, w) {
     let n = 0;
     const t = setInterval(() => { speak(w.char, 0.6); if (++n >= 3) clearInterval(t); }, 1300);
     speak(w.char, 0.6);
+  };
+  $('#btnReadSelf', box).onclick = () => {
+    if (Learn.mastery.done.read) return;
+    Learn.mastery.done.read = true; Learn.mastery.read = 25;
+    const b = $('#btnReadSelf', box); b.disabled = true; b.textContent = '🗣️ 会读啦 +25';
+    toast('跟读 ✓ +25');
   };
   speak(w.char);
 }
@@ -298,10 +321,19 @@ function stepWords(box, w) {
       </div>
       <div class="speak-hint">👆 点词语听读音，试着说一句话～</div>
       <div style="margin-top:16px"><button class="btn btn-blue" id="btnReadAll">🔊 全部读一遍</button></div>
+    </div>
+    <div class="mastery-row">
+      <button class="btn btn-green btn-mastery" id="btnWordSelf">🧩 我会组词啦</button>
     </div>`));
   $$('.word-chip', box).forEach(c => c.onclick = () => speak(c.dataset.w));
   $('#btnReadAll', box).onclick = () => {
     words.forEach((x, i) => setTimeout(() => speak(x), i * 1400));
+  };
+  $('#btnWordSelf', box).onclick = () => {
+    if (Learn.mastery.done.word) return;
+    Learn.mastery.done.word = true; Learn.mastery.word = 25;
+    const b = $('#btnWordSelf', box); b.disabled = true; b.textContent = '🧩 会组词啦 +25';
+    toast('组词 ✓ +25');
   };
   if (words[0]) speak(words[0]);
 }
@@ -339,6 +371,9 @@ function stepTrace(box, w) {
         <button class="btn btn-ghost btn-trace" id="btnClear">${svgIcon('trash',18)} 擦干净</button>
         <button class="btn btn-blue btn-trace" id="btnSpeakT">${svgIcon('sound',18)} 读一读</button>
       </div>
+    </div>
+    <div class="mastery-row">
+      <button class="btn btn-green btn-mastery" id="btnTraceSelf">✍️ 我写完啦</button>
     </div>`));
 
   // 描红画布
@@ -365,6 +400,12 @@ function stepTrace(box, w) {
   $('#btnClear', box).onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); const g = document.getElementById('traceGuide'); if (g) g.classList.remove('hide'); };
   $('#btnSpeakT', box).onclick = () => speak(w.char);
   $('#btnStroke', box).onclick = () => { playStroke(w.char); const g = document.getElementById('traceGuide'); if (g) g.classList.add('hide'); };
+  $('#btnTraceSelf', box).onclick = () => {
+    if (Learn.mastery.done.trace) return;
+    Learn.mastery.done.trace = true; Learn.mastery.trace = 20;
+    const b = $('#btnTraceSelf', box); b.disabled = true; b.textContent = '✍️ 写完啦 +20';
+    toast('描红 ✓ +20');
+  };
   speak('照着描一遍吧');
 }
 
@@ -402,14 +443,25 @@ function playStroke(char) {
 }
 
 /* --- 步骤推进 --- */
+function masteryResult() {
+  const m = Learn.mastery || {};
+  const score = (m.recog || 0) + (m.read || 0) + (m.word || 0) + (m.trace || 0);
+  // 阈值：≥80 掌握 ✅ / 40-79 学习中 🔶 / <40 薄弱 🔴（与 api 端一致）
+  const level = score >= 80 ? 'mastered' : (score >= 40 ? 'learning' : 'weak');
+  return { score, level, recog: m.recog || 0, read: m.read || 0, word: m.word || 0, trace: m.trace || 0 };
+}
+
 async function nextStep() {
   if (Learn.step < 3) { Learn.step++; renderLearn(); return; }
   const w = Learn.words[Learn.idx];
   if (w && !Learn.doneIds.has(w.id)) {
-    const r = await apiPost('/api/learn/finish', { word_id: w.id, wrong: 0 });
+    // 计算掌握度并传给后端（记录是否掌握/薄弱，影响后续复习排序）
+    const ms = masteryResult();
+    const r = await apiPost('/api/learn/finish', { word_id: w.id, wrong: 0, mastery: ms.score, level: ms.level });
     Learn.doneIds.add(w.id);
     setReward(r);
-    toast('👍 学会一个字！+2分');
+    const levelTxt = ms.level === 'mastered' ? '✅ 掌握' : (ms.level === 'learning' ? '🔶 学习中' : '🔴 需加强');
+    toast(`👍 ${levelTxt}（${ms.score}分）+2分`);
     checkMedals();
   }
   if (Learn.idx >= Learn.words.length - 1) {

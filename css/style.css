@@ -1093,3 +1093,65 @@ canvas.chart{ width:100%; height:230px; display:block; }
   .hub{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
   .hub-head{ grid-column:1/-1; }
 }
+
+/* ============ 学习页模式大按钮（汉字 / 拼音 / 故事） ============ */
+.learn-mode{
+  display:grid; grid-template-columns:repeat(3,1fr); gap:14px;
+  margin-bottom:22px; padding:6px;
+}
+.lm-btn{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; min-height:110px; padding:16px 10px;
+  border:3px solid transparent; border-radius:26px;
+  font-family:var(--ui); font-size:24px; font-weight:800; color:#4A4038; letter-spacing:1px;
+  cursor:pointer; text-align:center;
+  box-shadow:0 7px 0 rgba(160,140,130,.12), var(--shadow);
+  transition:transform .18s, box-shadow .18s, border-color .18s;
+  position:relative; overflow:hidden;
+}
+.lm-btn::before{
+  content:""; position:absolute; right:-22px; top:-22px; width:64px; height:64px;
+  border-radius:50%; background:rgba(255,255,255,.32);
+}
+.lm-btn .lm-emo{ font-size:46px; line-height:1; filter:drop-shadow(0 4px 6px rgba(0,0,0,.10)); }
+.lm-btn .lm-tag{ font-size:13px; font-weight:700; color:#8A8078; letter-spacing:0; }
+.lm-btn:hover{ transform:translateY(-4px); box-shadow:0 12px 0 rgba(160,140,130,.14), var(--shadow-lg); }
+.lm-btn:active{ transform:translateY(2px); box-shadow:0 3px 0 rgba(160,140,130,.12); }
+
+/* 三个模式各自的马卡龙配色 */
+.lm-btn[data-m="hanzi"]{ background:linear-gradient(135deg,#FFE4EC,#FFD0DE); }
+.lm-btn[data-m="hanzi"].active{ border-color:#FF8FAE; box-shadow:0 9px 0 rgba(255,143,174,.25), var(--shadow-lg); transform:translateY(-3px); }
+.lm-btn[data-m="pinyin"]{ background:linear-gradient(135deg,#E2F3FE,#CBE8FA); }
+.lm-btn[data-m="pinyin"].active{ border-color:#78BFE6; box-shadow:0 9px 0 rgba(120,191,230,.25), var(--shadow-lg); transform:translateY(-3px); }
+.lm-btn[data-m="story"]{ background:linear-gradient(135deg,#E4F7EA,#CCEFD9); }
+.lm-btn[data-m="story"].active{ border-color:#84D6A0; box-shadow:0 9px 0 rgba(132,214,160,.25), var(--shadow-lg); transform:translateY(-3px); }
+
+/* ============ 故事：年龄筛选 + 卡片网格 ============ */
+.story-age-tabs{ display:flex; gap:10px; margin:4px 0 14px; flex-wrap:wrap; }
+.age-tab{
+  flex:1; min-width:96px; padding:10px 14px;
+  border:3px solid #E8E2D8; border-radius:999px; background:#FFF;
+  font-family:var(--ui); font-size:17px; font-weight:800; color:#8A8078; cursor:pointer;
+  transition:all .18s;
+}
+.age-tab:hover{ transform:translateY(-2px); }
+.age-tab.active{ background:linear-gradient(135deg,#E2F3FE,#CBE8FA); border-color:#78BFE6; color:#2E6B96; box-shadow:0 5px 0 rgba(120,191,230,.2); }
+
+.story-picker{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-bottom:18px; }
+.story-card{
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  padding:14px 10px; border:3px solid #E8E2D8; border-radius:20px; background:#FFF;
+  font-family:var(--ui); cursor:pointer; text-align:center;
+  transition:transform .16s, border-color .16s, box-shadow .16s;
+}
+.story-card:hover{ transform:translateY(-3px); box-shadow:var(--shadow); }
+.story-card.active{ border-color:#FF8FAE; background:linear-gradient(135deg,#FFE4EC,#FFD0DE); box-shadow:0 6px 0 rgba(255,143,174,.22); }
+.sc-emo{ font-size:34px; line-height:1.2; }
+.sc-name{ font-size:17px; font-weight:800; color:#4A4038; }
+.sc-meta{ font-size:12px; color:#A09A90; font-weight:600; }
+.story-empty{ grid-column:1/-1; text-align:center; color:var(--ink-soft); padding:30px 0; font-size:17px; }
+
+/* ============ 掌握度自评按钮 ============ */
+.mastery-row{ display:flex; justify-content:center; margin-top:20px; }
+.btn-mastery{ font-size:20px; padding:14px 30px; border-radius:999px; box-shadow:0 6px 0 rgba(132,214,160,.25); }
+.btn-mastery:disabled{ opacity:.65; box-shadow:none; transform:none; }
