@@ -1,20 +1,25 @@
 /* ============================================================================
- * 在线语音合成（前端直连微软 Edge TTS 服务，零后端/零Key/零成本）
+ * 在线语音合成（多级路径：豆包大模型 TTS → 微软 Edge TTS → 系统语音）
  * ----------------------------------------------------------------------------
  * 用途：离线音频包（audio/manifest.json）未覆盖的文本在线朗读——
  *       孩子名字、家长自定义词、新句子、故事新段落，任何文本都能自然朗读。
- * 原理：浏览器 WebSocket 直连 speech.platform.bing.com（微软 Edge 朗读服务），
- *       协议与 msedge-tts / edge-tts 同源，纯原生 API，无第三方依赖。
- * 音色：默认 zh-CN-XiaoxiaoNeural（晓晓，温暖女声），可用 setOnlineVoice 切换。
- * 缓存：合成结果缓存到 IndexedDB（sqlite 由 db.js 管理，这里用 localStorage
- *       存小文本；超过阈值用内存缓存），同文本二次播放秒出。
- * 回退：失败自动返回 false，调用方走原有离线路径，不影响基本功能。
+ * 路径①豆包语音（Seed-TTS 2.0，大模型级音质，儿童音色，需 API Key）
+ * 路径②微软 Edge TTS（wss 直连，音质好，但浏览器握手可能被 403）
+ * 路径③浏览器原生 speechSynthesis（系统中文语音，零成本零反爬，最后兜底）
+ * 缓存：合成结果内存缓存，同文本二次播放秒出。
+ * 回退：失败自动降级到下一路径，不影响基本功能。
  * ========================================================================== */
 (function () {
+  /* ---------- 豆包语音（路径①）配置 ---------- */
+  const DB_APP_ID = '';                 // 留空则跳过豆包路径（避免前端硬编码 Key）
+  const DB_ACCESS_KEY = '';             // 完整 API Key
+  const DB_URL = '/tts';                // 同源代理（Cloudflare Worker _worker.js），避免 CORS + 隐藏 Key
+  const DB_SPEAKER = 'zh_female_tianmeixiaoyuan_uranus_bigtts';  // 甜美小源（儿童音色）
+  const DB_TIMEOUT = 10000;
+
+  /* ---------- 微软 Edge TTS（路径②）配置 ---------- */
   const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
   const WSS_URL = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1';
-  const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0';
-  const ORIGIN = 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold';
   const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
   const MAX_CACHE = 80;            // 内存缓存条数上限
   const MAX_CACHE_KB = 300;        // 内存缓存单条上限 KB
@@ -91,6 +96,47 @@
     });
   }
 
+  /* 豆包语音合成（走同源代理 /tts，Key 在服务端）→ Blob(mp3) */
+  async function _getBlobDoubao(text) {
+    const t = String(text == null ? '' : text).trim();
+    if (!t || t.length > 500) return null;
+    if (!_enabled) return null;
+    const cacheKey = 'db:' + t;
+    if (_memCache.has(cacheKey)) return _memCache.get(cacheKey);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), DB_TIMEOUT);
+    try {
+      const resp = await fetch(DB_URL + '?text=' + encodeURIComponent(t) + '&speaker=' + encodeURIComponent(DB_SPEAKER), {
+        signal: ctrl.signal,
+        cache: 'no-store',
+      });
+      if (!resp.ok) return null;
+      const ct = resp.headers.get('content-type') || '';
+      let blob;
+      if (ct.includes('audio/')) {
+        blob = await resp.blob();
+      } else {
+        // 兼容：Worker 可能返回 JSON 包装
+        const j = await resp.json().catch(() => null);
+        if (j && j.error) return null;
+        return null;
+      }
+      if (blob && blob.size > 0) {
+        _memCache.set(cacheKey, blob);
+        if (_memCache.size > MAX_CACHE) {
+          const first = _memCache.keys().next().value;
+          _memCache.delete(first);
+        }
+      }
+      return blob;
+    } catch (e) {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* 微软 wss 合成（路径②）→ Blob(mp3) */
   async function _getBlob(text) {
     const t = String(text == null ? '' : text).trim();
     if (!t) return null;
@@ -153,12 +199,16 @@
   /* ===== 对外 API ===== */
   window.OnlineTTS = {
     /* 合成并播放（返回 Promise<boolean>：是否成功出声）
-       在线路径：① 微软 Edge TTS（wss 直连，音质好，但浏览器握手可能被 403，失败后永久禁用）
-       ② 浏览器原生 speechSynthesis（系统中文语音，零成本零反爬，作为兜底） */
+       路径①豆包语音（同源代理 /tts，大模型音质儿童音色，最优）
+       路径②微软 Edge TTS（wss 直连，浏览器握手可能 403，失败后永久禁用）
+       路径③浏览器原生 speechSynthesis（系统中文语音，最后兜底） */
     async play(text) {
       let blob = null;
-      try { blob = await _getBlob(text); } catch (e) { blob = null; }
+      try { blob = await _getBlobDoubao(text); } catch (e) { blob = null; }
       if (blob) return _playBlob(blob);
+      let blob2 = null;
+      try { blob2 = await _getBlob(text); } catch (e) { blob2 = null; }
+      if (blob2) return _playBlob(blob2);
       return await _playNative(text);
     },
     /* 仅合成返回 Blob（供外部缓存/下载） */
