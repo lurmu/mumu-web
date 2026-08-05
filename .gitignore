@@ -1,5 +1,5 @@
+# wrangler 本地缓存
+.wrangler/
 .DS_Store
-node_modules
-*.log
-.workbuddy
 audio.zip
+.wrangler/

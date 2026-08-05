@@ -1,0 +1,11 @@
+# mumu-web Cloudflare Worker 配置
+# 部署方式: wrangler deploy (替代 GitHub 自动部署, 支持 /tts 代理)
+
+name = "mumu-web"
+main = "worker/main.js"
+compatibility_date = "2024-11-01"
+
+# 静态资产目录（当前站点根目录, worker/ 已由 .assetsignore 排除）
+[assets]
+directory = "./"
+binding = "ASSETS"
