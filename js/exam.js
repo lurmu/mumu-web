@@ -107,12 +107,13 @@ function renderExam() {
     const spk = o.querySelector('.opt-spk');
     if (spk) spk.onclick = (e) => { e.stopPropagation(); speak(o.dataset.v); };
   });
-  // 朗读题干（问题 + 内容），统一用豆包童声
-  speak(q.hint + ' ' + q.stem);
+  // 朗读题干（问题 + 内容），统一用豆包童声（菜单进入时自动抑制，仅读菜单名）
+  entrySpeak(q.hint + ' ' + q.stem);
 }
 
 function pickExam(node, q, ok) {
   if (Exam.locked) return;
+  stopAllSpeech();   // 选中答案立即打断上一句朗读
   Exam.locked = true;
   if (node) node.classList.add(ok ? 'right' : 'wrong');
   Exam.items.push({ word_id: q.word_id, correct: ok });

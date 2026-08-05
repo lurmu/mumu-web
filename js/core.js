@@ -244,6 +244,7 @@ function playPkg(key) {
     if (!AUDIO_MAP || !AUDIO_MAP[key]) { resolve(false); return; }
     const rel = 'audio/' + AUDIO_MAP[key];
     const a = new Audio();
+    _currentAudio = a;
     let url = null;
     const done = (ok) => { if (url) { try { URL.revokeObjectURL(url); } catch (e) {} } resolve(ok); };
     if (_audioBlobs && _audioBlobs.has(rel)) {
@@ -314,6 +315,23 @@ function fallbackOffline(text, rate) {
 /* 对外朗读入口（rate 为语速，历史调用 speak(text) 不受影响） */
 function speak(text, rate) { globalSpeak(text, rate); }
 window.globalSpeak = globalSpeak;
+
+/* ---------- 朗读统一停止 / 进入视图抑制 ---------- */
+let _currentAudio = null;          // 当前正在播放的离线/在线音频元素（用于立即停止）
+let ENTERING_VIEW = false;        // 是否处于「菜单导航刚进入视图」阶段（此阶段不自动朗读页面内容）
+/* 立即停止所有正在进行的朗读：系统语音 + 在线/离线音频 + 故事播放器（点下一个/切菜单时调用） */
+function stopAllSpeech() {
+  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+  if (_currentAudio) { try { _currentAudio.pause(); _currentAudio.currentTime = 0; } catch (e) {} _currentAudio = null; }
+  try { if (window.OnlineTTS && OnlineTTS._cur) { OnlineTTS._cur.pause(); OnlineTTS._cur = null; } } catch (e) {}
+  try { if (window.__stopStory) window.__stopStory(); } catch (e) {}
+}
+/* 进入视图时的「内容自动朗读」：菜单导航进入时抑制（只让菜单名发音），用户主动操作（下一步/点读）正常发音 */
+function entrySpeak(text, rate) { if (ENTERING_VIEW) return; globalSpeak(text, rate); }
+function entrySpeakPinyin(syl) { if (ENTERING_VIEW) return; speakPinyin(syl); }
+window.stopAllSpeech = stopAllSpeech;
+window.entrySpeak = entrySpeak;
+window.entrySpeakPinyin = entrySpeakPinyin;
 
 /* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
    支持 暂停 / 继续 / 重读，绝不退回系统机器音（保证全站只有这一种童声）。
@@ -600,8 +618,17 @@ function go(view) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === main));
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  stopAllSpeech();   // 切换视图立即停止上一句朗读（需求：点下一个/切菜单立刻停）
   if (view === 'home' && window.refreshHome) refreshHome();   // 回到首页即刷新今日进度（学/复习/测试/游戏都会同步）
-  if (VIEW_INIT[view]) VIEW_INIT[view]();
+  // 标记「菜单导航刚进入视图」：此阶段各视图的「内容自动朗读」被抑制，只让菜单名发音（点下一个/点读不受影响）
+  ENTERING_VIEW = true;
+  if (VIEW_INIT[view]) {
+    const r = VIEW_INIT[view]();
+    if (r && typeof r.then === 'function') r.finally(() => { ENTERING_VIEW = false; });
+    else ENTERING_VIEW = false;
+  } else {
+    ENTERING_VIEW = false;
+  }
   // 子视图顶部加「返回」栏（点击回到所属主 tab）
   if (VIEW_MAIN[view]) ensureBackBar(main);
 }

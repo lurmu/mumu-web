@@ -189,6 +189,8 @@ function loadStory() {
   const todayIdx = storyDayIndex();
   let currentIdx = todayIdx;
   let player = null;
+  // 暴露给全局 stopAllSpeech：切菜单/点下一个时立即停掉故事朗读
+  window.__stopStory = () => { if (player) { try { player.stop(); } catch (e) {} player = null; } };
   let aiReason = '';
   let curAge = 'all';   // 当前年龄段筛选：'all' | '3-4' | '5-6' | '7-8'
 

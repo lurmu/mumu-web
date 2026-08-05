@@ -15,23 +15,23 @@ function gameMenu() {
         <span>⭐ ${s.stars || 0} 星星 · 🍬 ${s.points || 0} 积分</span></div>
       <div class="game-menu">
         <div class="game-tile" data-g="link">
-          <div class="gi">🔗</div><h3>汉字连连看</h3>
+          <div class="gi">${svgIcon('g_link', 44)}</div><h3>汉字连连看</h3>
           <p>把汉字和它的拼音配成一对，3分钟挑战</p>
         </div>
         <div class="game-tile" data-g="pair">
-          <div class="gi">🧩</div><h3>组词配对</h3>
+          <div class="gi">${svgIcon('g_pair', 44)}</div><h3>组词配对</h3>
           <p>给汉字找到正确的词语伙伴</p>
         </div>
         <div class="game-tile" data-g="lianzi">
-          <div class="gi">🔤</div><h3>连字成词</h3>
+          <div class="gi">${svgIcon('g_lianzi', 44)}</div><h3>连字成词</h3>
           <p>把打乱的字按正确顺序连起来组成词语</p>
         </div>
         <div class="game-tile" data-g="zuci">
-          <div class="gi">🧠</div><h3>我会组词</h3>
+          <div class="gi">${svgIcon('g_zuci', 44)}</div><h3>我会组词</h3>
           <p>给汉字配上一个字，凑成一个词语</p>
         </div>
         <div class="game-tile" data-g="pylisten">
-          <div class="gi">🔉</div><h3>听音选拼音</h3>
+          <div class="gi">${svgIcon('sound', 44)}</div><h3>听音选拼音</h3>
           <p>听云夏读，选出正确的拼音</p>
         </div>
       </div>
@@ -94,7 +94,7 @@ async function startGame(kind) {
   $('#gameCard').appendChild(el(`
     <div>
       <div class="game-bar">
-        <span style="font-family:var(--kai);font-size:24px">${kind === 'link' ? '🔗 汉字连连看' : '🧩 组词配对'}</span>
+        <span style="font-family:var(--kai);font-size:24px">${kind === 'link' ? svgIcon('g_link', 22) + ' 汉字连连看' : svgIcon('g_pair', 22) + ' 组词配对'}</span>
         <span>⏱ <b id="gTime">3:00</b> &nbsp;|&nbsp; 得分 <b id="gScore">0</b></span>
         <button class="btn btn-mini btn-ghost" id="gQuit">退出</button>
       </div>
@@ -140,11 +140,12 @@ function startPyListen() {
   });
   let idx = 0;
   function renderQ() {
+    stopAllSpeech();   // 切换下一题立即打断上一句朗读
     if (idx >= qs.length) return endGame(qs.length);
     const q = qs[idx];
     $('#gameCard').innerHTML = `<div>
       <div class="game-bar">
-        <span style="font-family:var(--kai);font-size:24px">🔉 听音选拼音</span>
+        <span style="font-family:var(--kai);font-size:24px">${svgIcon('sound', 22)} 听音选拼音</span>
         <span>⏱ <b id="gTime">${fmtT(Game.left)}</b> &nbsp;|&nbsp; 得分 <b id="gScore">${Game.score}</b></span>
         <button class="btn btn-mini btn-ghost" id="gQuit">退出</button>
       </div>
@@ -188,6 +189,7 @@ async function startLianzi(items) {
   shuffle(words);
   let idx = 0;
   function renderWord() {
+    stopAllSpeech();   // 切换下一个词立即打断上一句朗读
     if (idx >= words.length) return endGame(words.length);
     const word = words[idx];
     const chars = word.split('');
@@ -195,7 +197,7 @@ async function startLianzi(items) {
     if (chars.length > 1 && pool.join('') === word) pool = pool.reverse();
     $('#gameCard').innerHTML = `<div>
       <div class="game-bar">
-        <span style="font-family:var(--kai);font-size:24px">🔤 连字成词</span>
+        <span style="font-family:var(--kai);font-size:24px">${svgIcon('g_lianzi', 22)} 连字成词</span>
         <span>⏱ <b id="gTime">${fmtT(Game.left)}</b> &nbsp;|&nbsp; 得分 <b id="gScore">${Game.score}</b></span>
         <button class="btn btn-mini btn-ghost" id="gQuit">退出</button>
       </div>
@@ -255,12 +257,13 @@ async function startZuci(items) {
   shuffle(qs);
   let idx = 0;
   function renderQ() {
+    stopAllSpeech();   // 切换下一题立即打断上一句朗读
     if (idx >= qs.length) return endGame(qs.length);
     const q = qs[idx];
     const opts = shuffle([q.tail, ...q.wrongs]);
     $('#gameCard').innerHTML = `<div>
       <div class="game-bar">
-        <span style="font-family:var(--kai);font-size:24px">🧠 我会组词</span>
+        <span style="font-family:var(--kai);font-size:24px">${svgIcon('g_zuci', 22)} 我会组词</span>
         <span>⏱ <b id="gTime">${fmtT(Game.left)}</b> &nbsp;|&nbsp; 得分 <b id="gScore">${Game.score}</b></span>
         <button class="btn btn-mini btn-ghost" id="gQuit">退出</button>
       </div>
@@ -302,6 +305,7 @@ async function startZuci(items) {
 }
 
 function pickCard(node, total) {
+  stopAllSpeech();   // 选卡立即打断上一句朗读
   if (node.classList.contains('gone')) return;
   if (!Game.sel) {
     $$('.lcard').forEach(c => c.classList.remove('sel'));
@@ -330,6 +334,7 @@ function pickCard(node, total) {
 }
 
 async function endGame(total) {
+  stopAllSpeech();   // 结束游戏立即停止朗读
   clearInterval(Game.timer);
   const r = await apiPost('/api/game/finish', { score: Game.score });
   setReward(r);

@@ -153,7 +153,7 @@ function renderReviewPhase() {
       </div>
     </div>`));
   $('#stem', box).onclick = () => speak(q.char);
-  if (q.type !== 'pinyin2char') speak(q.char); else speak(q.stem);
+  if (q.type !== 'pinyin2char') entrySpeak(q.char); else entrySpeak(q.stem);
   $$('.opt', box).forEach(o => {
     o.onclick = () => answerReviewPhase(o, q);
     const spk = o.querySelector('.opt-spk');
@@ -277,7 +277,7 @@ function stepRead(box, w) {
     const b = $('#btnRecog', box); b.disabled = true; b.textContent = '✅ 认识啦 +30';
     toast('认字 ✓ +30');
   };
-  speak(w.char);
+  entrySpeak(w.char);
 }
 
 /* --- 第2步：跟读 --- */
@@ -309,7 +309,7 @@ function stepFollow(box, w) {
     const b = $('#btnReadSelf', box); b.disabled = true; b.textContent = '🗣️ 会读啦 +25';
     toast('跟读 ✓ +25');
   };
-  speak(w.char);
+  entrySpeak(w.char);
 }
 
 /* --- 第3步：组词 --- */
@@ -330,7 +330,7 @@ function stepWords(box, w) {
     </div>`);
   $$('.word-chip', box).forEach(c => c.onclick = () => speak(c.dataset.w));
   $('#btnReadAll', box).onclick = () => {
-    words.forEach((x, i) => setTimeout(() => speak(x), i * 1400));
+    words.forEach((x, i) => setTimeout(() => entrySpeak(x), i * 1400));
   };
   $('#btnWordSelf', box).onclick = () => {
     if (Learn.mastery.done.word) return;
@@ -338,7 +338,7 @@ function stepWords(box, w) {
     const b = $('#btnWordSelf', box); b.disabled = true; b.textContent = '🧩 会组词啦 +25';
     toast('组词 ✓ +25');
   };
-  if (words[0]) speak(words[0]);
+  if (words[0]) entrySpeak(words[0]);
 }
 
 /* --- 第4步：描红 --- */
@@ -410,7 +410,7 @@ function stepTrace(box, w) {
     const b = $('#btnTraceSelf', box); b.disabled = true; b.textContent = '✍️ 写完啦 +20';
     toast('描红 ✓ +20');
   };
-  speak('照着描一遍吧');
+  entrySpeak('照着描一遍吧');
 }
 
 /* 笔顺演示：优先真实笔顺动画，离线降级为「从上到下渐显」示意 */
@@ -456,6 +456,7 @@ function masteryResult() {
 }
 
 async function nextStep() {
+  stopAllSpeech();   // 点「下一步」立即打断上一句朗读
   if (Learn.step < 3) { Learn.step++; renderLearn(); return; }
   const w = Learn.words[Learn.idx];
   if (w && !Learn.doneIds.has(w.id)) {
@@ -491,6 +492,7 @@ async function nextStep() {
 }
 
 function prevWord() {
+  stopAllSpeech();   // 点「上一个」立即打断上一句朗读
   if (Learn.step > 0) { Learn.step--; }
   else if (Learn.idx > 0) { Learn.idx--; Learn.step = 3; }
   renderLearn();

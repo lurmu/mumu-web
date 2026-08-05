@@ -63,10 +63,11 @@
       const url = URL.createObjectURL(blob);
       const a = new Audio();
       a.src = url;
-      a.onended = () => { URL.revokeObjectURL(url); resolve(true); };
-      a.onerror = () => { URL.revokeObjectURL(url); resolve(false); };
-      try { a.play().catch(() => { URL.revokeObjectURL(url); resolve(false); }); }
-      catch (e) { URL.revokeObjectURL(url); resolve(false); }
+      OnlineTTS._cur = a;
+      a.onended = () => { if (OnlineTTS._cur === a) OnlineTTS._cur = null; URL.revokeObjectURL(url); resolve(true); };
+      a.onerror = () => { if (OnlineTTS._cur === a) OnlineTTS._cur = null; URL.revokeObjectURL(url); resolve(false); };
+      try { a.play().catch(() => { if (OnlineTTS._cur === a) OnlineTTS._cur = null; URL.revokeObjectURL(url); resolve(false); }); }
+      catch (e) { if (OnlineTTS._cur === a) OnlineTTS._cur = null; URL.revokeObjectURL(url); resolve(false); }
     });
   }
 
@@ -85,6 +86,8 @@
       return null;
     },
     setEnabled(b) { _enabled = !!b; },
-    get enabled() { return _enabled; }
+    get enabled() { return _enabled; },
+    /* 立即停止当前正在播放的在线音频（用于切菜单 / 点下一个时打断上一句） */
+    stop() { if (OnlineTTS._cur) { try { OnlineTTS._cur.pause(); } catch (e) {} OnlineTTS._cur = null; } }
   };
 })();

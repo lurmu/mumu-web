@@ -193,6 +193,33 @@ const ICONS = {
   key: `<circle cx="18" cy="20" r="7"/><path d="M23 25 L38 40 M32 34 L36 30 M28 30 L32 26"/>`,
   slow: `<path d="M33 30 C33 25 28 25 25 27 L13 27 C9 28 9 33 13 33 L33 33 C36 33 36 30 33 30 Z"/><circle cx="21" cy="20" r="8"/><path d="M21 20 a3.5 3.5 0 1 1 -2.5 1.2" fill="none"/><path d="M37 24 l3 -2 M37 27 l3 2"/>`,
 
+  /* —— 游戏乐园五大模式图标（粘土风） —— */
+  g_link: `<g stroke="none">
+    <circle cx="19" cy="24" r="9" fill="#7EC8E3"/>
+    <circle cx="29" cy="24" r="9" fill="#FFB88C"/>
+    <circle cx="19" cy="24" r="4" fill="#fff"/>
+    <circle cx="29" cy="24" r="4" fill="#fff"/>
+    <ellipse cx="16" cy="20" rx="3" ry="2" fill="#fff" opacity=".4"/>
+  </g>`,
+  g_pair: `<g stroke="none">
+    <path d="M14 14 H24 a4 4 0 0 0 8 0 H34 V24 a4 4 0 0 1 0 8 V34 H24 a4 4 0 0 0 -8 0 H14 Z" fill="#7BD3B6"/>
+    <circle cx="28" cy="14" r="3" fill="#fff"/>
+    <circle cx="28" cy="34" r="3" fill="#fff"/>
+    <ellipse cx="20" cy="20" rx="4" ry="2" fill="#fff" opacity=".4"/>
+  </g>`,
+  g_lianzi: `<g stroke="none">
+    <rect x="8" y="15" width="13" height="18" rx="4" fill="#FFB88C"/>
+    <rect x="27" y="15" width="13" height="18" rx="4" fill="#7EC8E3"/>
+    <path d="M21 24 H27" stroke="#F9E076" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="24" cy="24" r="2.4" fill="#F9E076"/>
+    <ellipse cx="12" cy="20" rx="3" ry="2" fill="#fff" opacity=".4"/>
+  </g>`,
+  g_zuci: `<g stroke="none">
+    <path d="M19 13 A7 7 0 0 0 12 21 A7 7 0 0 0 14 33 A6 6 0 0 0 24 34 V13 A5 5 0 0 0 19 13 Z" fill="#B8A6F0"/>
+    <path d="M29 13 A7 7 0 0 1 36 21 A7 7 0 0 1 34 33 A6 6 0 0 1 24 34" fill="#9B85E6"/>
+    <ellipse cx="20" cy="19" rx="3" ry="2" fill="#fff" opacity=".4"/>
+  </g>`,
+
   /* 吉祥物（品牌）：保留原有粘土小青蛙 */
   mascot: `<circle cx="24" cy="26" r="15" fill="#9AD9AE" stroke="#4FA876" stroke-width="3"/><path d="M24 11 V6" stroke="#6B4A2B" stroke-width="3" stroke-linecap="round"/><path d="M24 9 C20 6 15 7 14 11 C19 12 23 11 24 9 Z" fill="#6FCB87" stroke="#3F9E5C" stroke-width="1.5"/><path d="M24 9 C28 6 33 7 34 11 C29 12 25 11 24 9 Z" fill="#6FCB87" stroke="#3F9E5C" stroke-width="1.5"/><circle cx="19" cy="25" r="2.4" fill="#3A322C"/><circle cx="29" cy="25" r="2.4" fill="#3A322C"/><circle cx="15.5" cy="29" r="2.2" fill="#FFB3C7" opacity=".85"/><circle cx="32.5" cy="29" r="2.2" fill="#FFB3C7" opacity=".85"/><path d="M20 30 C22 33 26 33 28 30" stroke="#3A322C" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
 };

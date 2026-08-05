@@ -364,6 +364,7 @@ body{ font-family:var(--ui); color:var(--ink); }
   background:linear-gradient(135deg,#fff,#fff3e6); font-size:42px;
   box-shadow:inset 0 3px 6px rgba(255,255,255,.9), 0 6px 14px rgba(150,140,170,.22);
 }
+.game-tile .gi .ic{ width:46px; height:46px; display:block; }
 .game-tile h3{ font-size:24px; color:var(--ink); }
 .game-tile p{ color:var(--ink-soft); line-height:1.5; }
 .game-tile.lock{ opacity:.5; filter:grayscale(.3); }
