@@ -383,18 +383,13 @@ function makeStoryPlayer(text, onDone) {
   let curAudio = null;
   let token = 0;
   const STEP_GAP = 90;
-  function punctPause(ch) {
-    if (ch === '\n' || ch === '\r') return 680;
-    if (/[，、；：]/.test(ch)) return 220;
-    if (/[。！？…—]/.test(ch)) return 520;
-    return 200;
-  }
-  /* 句末停顿：按一句话最后一个标点决定，让整句之间有自然间隔（整句朗读语速统一） */
+  /* 句末停顿：按一句话最后一个标点决定，让整句之间有自然间隔（整句朗读语速统一）。
+     句号后的停顿从 520ms 调短到 320ms，逗号/默认同步缩短，整体更连贯、不再拖沓 */
   function sentenceGap(sent) {
     const last = Array.from(sent).pop() || '';
-    if (/[。！？…—]/.test(last)) return 520;
-    if (/[，、；：]/.test(last)) return 220;
-    return 200;
+    if (/[。！？…—]/.test(last)) return 320;
+    if (/[，、；：]/.test(last)) return 160;
+    return 140;
   }
   function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
   function playOne(a) {
