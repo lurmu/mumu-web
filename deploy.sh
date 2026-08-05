@@ -57,6 +57,6 @@ VER=$(curl -s --max-time 20 "https://lurmu.cn/?_=$(date +%s)" | grep -oE '202608
 if [ "$VER" = "$NEXT" ]; then
   echo "✅ 线上已更新到 $VER"
 else
-  echo "⚠️  线上版本 $VER ≠ 期望 $NEXT（可能缓存未刷新，稍后手动验证）"
+  echo "⚠️  线上版本 $VER ≠ 期望 ${NEXT}（可能缓存未刷新，稍后手动验证）"
 fi
 echo "🎉 部署完成！"
