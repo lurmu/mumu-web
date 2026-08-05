@@ -176,7 +176,7 @@ const Api = (function () {
   }
 
   // ============ 模块1：每日学习 ============
-  function learnToday(q) {
+  async function learnToday(q) {
     const s = getSettings();
     const grade = int(q.get('grade', [s.grade])[0], 1);
     const goal = int(s.daily_goal, 8);
@@ -192,7 +192,17 @@ const Api = (function () {
     }
     const doneRows = Q('SELECT DISTINCT word_id FROM learning_record WHERE date=? AND source=?', [today(), 'learn']);
     const doneIds = doneRows.map(r => r.word_id);
-    return { date: today(), goal, grade, words: picked, done_ids: doneIds };
+    // AI 规划今日学习顺序（需配置 DeepSeek 且开启；失败则本地相似度兜底）
+    let aiEngine = false;
+    if (q.get('ai', ['0'])[0] === '1' && picked.length >= 2) {
+      try {
+        const ord = await deepseekOrderToday(picked, s);
+        if (ord && ord.length === picked.length) { picked = ord; aiEngine = 'deepseek'; }
+      } catch (e) { /* 回退本地 */ }
+      if (!aiEngine) { picked = localOrder(picked); aiEngine = 'local'; }
+    }
+    return { date: today(), goal, grade, words: picked, done_ids: doneIds,
+             ai: aiEngine ? true : false, ai_engine: aiEngine };
   }
   function learnFinish(body) {
     const wid = int(body.word_id);
@@ -285,6 +295,44 @@ const Api = (function () {
     const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
     const parsed = JSON.parse(content);
     return (parsed.recommend || []).slice(0, n);
+  }
+  // 调用 DeepSeek 为「今日已选字」重排学习顺序（从易到难 / 形近音近相邻），返回重排后的字数组
+  async function deepseekOrderToday(words, s) {
+    if (!words || words.length < 2) return words;
+    if (!(s.deepseek_on === '1' && s.deepseek_api_key)) return null;
+    const base = (s.deepseek_base || 'https://api.deepseek.com').replace(/\/+$/, '');
+    const model = s.deepseek_model || 'deepseek-chat';
+    const list = words.map(w => w.char + '(' + w.pinyin + ')').join('、');
+    const prompt = `今天是小朋友的识字课，请给这 ${words.length} 个汉字排一个更合理的学习顺序，让孩子从易到难、形近或音近的字循序渐进地学。\n字表：${list}\n只输出 JSON：{"order":["汉字1","汉字2",...]}（必须包含且仅包含上述所有字，顺序不限，不要额外文字）。`;
+    const resp = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.deepseek_api_key },
+      body: JSON.stringify({
+        model, temperature: 0.3, response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: '你是儿童识字课程设计师，严格只输出 JSON。' },
+          { role: 'user', content: prompt }
+        ]
+      })
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const data = await resp.json();
+    const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+    const parsed = JSON.parse(content);
+    const order = parsed.order || [];
+    const byChar = {}; words.forEach(w => byChar[w.char] = w);
+    const out = [], seen = new Set();
+    order.forEach(c => { const w = byChar[c]; if (w && !seen.has(c)) { seen.add(c); out.push(w); } });
+    words.forEach(w => { if (!seen.has(w.char)) out.push(w); });   // 补全遗漏
+    return out.length === words.length ? out : words;
+  }
+  /* 本地相似度排序兜底：按拼音（去声调）聚类，相近读音的字相邻，便于迁移记忆 */
+  function localOrder(words) {
+    return words.slice().sort((a, b) => {
+      const pa = normPy(a.pinyin), pb = normPy(b.pinyin);
+      if (pa !== pb) return pa < pb ? -1 : 1;
+      return a.char < b.char ? -1 : 1;
+    });
   }
   // 通用 DeepSeek 对话调用（供「学习报告 AI 分析」等复用）
   // 入参：system 提示词、user 提示词、含 deepseek_* 字段的设置对象；返回模型文本内容

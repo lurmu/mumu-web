@@ -2,6 +2,8 @@
 const Learn = {
   words: [], idx: 0, step: 0, doneIds: new Set(), wrong: 0, goal: 8, note: '',
   phase: 'learn',                       // 'review' | 'learn'
+  mode: 'hanzi',                         // 'hanzi' | 'pinyin'（今日学习内二选一）
+  aiToday: false,                       // 由「AI 推荐今日计划」置位，本次进入生效
   reviewQs: [], reviewIdx: 0, reviewRight: 0, reviewWrong: 0, reviewWrongChars: [], locked: false
 };
 
@@ -31,13 +33,17 @@ function cartoonMedal() {
 
 VIEW_INIT.learn = loadLearn;
 
-/* 入口：先复习（到期字），再学习（今日新字） */
+/* 入口：先复习（到期字），再学习（今日新字）；今日学习内可切「汉字 / 拼音」 */
 async function loadLearn() {
+  bindLearnMode();
+  // 拼音学习模式：直接渲染拼音模块（与汉字学习并列，合并在「今日学习」内）
+  if (Learn.mode === 'pinyin') { showPinyin(); return; }
   // 阶段一：学习前先复习今天该复习的字（合并自「智能复习 / 每日练习」的 quiz）
   const d = await apiGet('/api/review/due', { mode: 'due', limit: 15 }).catch(() => ({}));
   Learn.reviewQs = (d && d.questions) || [];
   Learn.reviewIdx = 0; Learn.reviewRight = 0; Learn.reviewWrong = 0; Learn.reviewWrongChars = [];
-  if (Learn.reviewQs.length) {
+  // AI 推荐今日计划：跳过复习，直接按 AI 顺序学新字
+  if (Learn.reviewQs.length && !Learn.aiToday) {
     Learn.phase = 'review';
     showLearnHead(false);
     renderReviewPhase();
@@ -47,8 +53,36 @@ async function loadLearn() {
   loadLearnMain();
 }
 
+/* 绑定「汉字学习 / 拼音学习」二选一（幂等，每次进入重绑即可） */
+function bindLearnMode() {
+  $$('#learnMode .lm-btn').forEach(b => {
+    b.onclick = () => {
+      $$('#learnMode .lm-btn').forEach(x => x.classList.toggle('active', x === b));
+      if (b.dataset.m === 'pinyin') { Learn.mode = 'pinyin'; showPinyin(); }
+      else { Learn.mode = 'hanzi'; showHanzi(); }
+      globalSpeak(b.dataset.m === 'pinyin' ? '拼音学习' : '汉字学习');
+    };
+  });
+}
+/* 切到拼音学习：隐藏汉字面板，显示拼音面板并渲染 */
+function showPinyin() {
+  const hp = $('#hanziPane'), pb = $('#pinyinBody');
+  if (hp) hp.style.display = 'none';
+  if (pb) pb.style.display = '';
+  loadPinyin();
+}
+/* 切回汉字学习：隐藏拼音面板，恢复汉字学习流程 */
+function showHanzi() {
+  const hp = $('#hanziPane'), pb = $('#pinyinBody');
+  if (pb) pb.style.display = 'none';
+  if (hp) hp.style.display = '';
+  loadLearn();
+}
+
 async function loadLearnMain() {
-  const d = await apiGet('/api/learn/today');
+  const useAI = !!Learn.aiToday;
+  const d = await apiGet('/api/learn/today', useAI ? { ai: 1 } : {});
+  Learn.aiToday = false;   // 用完即清，避免下次进入重复生效
   Learn.words = d.words || [];
   Learn.goal = d.goal;
   Learn.doneIds = new Set(d.done_ids || []);
@@ -57,7 +91,10 @@ async function loadLearnMain() {
   let i = Learn.words.findIndex(w => !Learn.doneIds.has(w.id));
   Learn.idx = i < 0 ? Learn.words.length : i;
   Learn.step = 0;
-  Learn.note = '';
+  // AI 已规划今日顺序时，给出小提示
+  Learn.note = useAI
+    ? (d.ai_engine === 'deepseek' ? '🤖 DeepSeek AI 已为你安排今日学习顺序' : '🤖 AI 已为你安排今日学习顺序')
+    : '';
   showLearnHead(true);
   renderLearn();
 }

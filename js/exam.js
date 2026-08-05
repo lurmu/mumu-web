@@ -107,6 +107,8 @@ function renderExam() {
     const spk = o.querySelector('.opt-spk');
     if (spk) spk.onclick = (e) => { e.stopPropagation(); speak(o.dataset.v); };
   });
+  // 朗读题干（问题 + 内容），统一用豆包童声
+  speak(q.hint + ' ' + q.stem);
 }
 
 function pickExam(node, q, ok) {

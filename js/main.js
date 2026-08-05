@@ -50,7 +50,13 @@ async function refreshHome(applySettings) {
 
 /* ---------- 全局事件绑定 ---------- */
 function bindGlobal() {
-  $$('.tab').forEach(t => t.onclick = () => go(t.dataset.view));
+  $$('.tab').forEach(t => t.onclick = () => {
+    const name = t.textContent.trim();
+    const view = t.dataset.view;
+    go(view);
+    globalSpeak(name);
+    if (view === 'home') setTimeout(() => globalSpeak($('#helloText').textContent), 350);  // 首页问候
+  });
   $('.brand').onclick = () => go('home');
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 
@@ -87,7 +93,11 @@ function bindGlobal() {
 
   $('#btnSwitch').onclick = () => { if (window.__enterApp) Account.showLogin(window.__enterApp); };
 
-  $('#btnSettings').onclick = () => go('parent');
+  $('#btnSettings').onclick = () => go('pc');
+
+  // 首页「AI 推荐今日计划」→ 进入今日学习并触发 AI 排序
+  const aiPlan = $('#btnAiPlan');
+  if (aiPlan) aiPlan.onclick = () => { Learn.aiToday = true; go('learn'); };
 
   // 键盘快捷键：Enter 下一步
   document.addEventListener('keydown', e => {

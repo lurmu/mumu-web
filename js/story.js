@@ -279,15 +279,19 @@ function revealQuiz(s) {
   qbox.style.display = 'block';
   qbox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   qbox.innerHTML = `<div class="quiz-head">🌟 故事读完了，来回答 3 个小问题，看看你记住了没有～</div>`;
+  speak('故事读完了，来回答三个小问题，看看你记住了没有');
   let done = 0;
   s.questions.forEach((item, qi) => {
     const qel = document.createElement('div');
     qel.className = 'quiz-q';
     qel.innerHTML = `<div class="quiz-qtext">${qi + 1}. ${esc(item.q)}</div>`;
+    const qt = qel.querySelector('.quiz-qtext');
+    qt.style.cursor = 'pointer'; qt.title = '读一读';
+    qt.onclick = () => speak(item.q);   // 点题干也可朗读
     item.options.forEach((opt, oi) => {
       const b = document.createElement('button');
       b.className = 'quiz-opt';
-      b.textContent = opt;
+      b.innerHTML = `${esc(opt)}<span class="opt-spk" title="读一读">🔊</span>`;
       b.onclick = () => {
         if (qel.classList.contains('answered')) return;
         qel.classList.add('answered');
@@ -308,9 +312,12 @@ function revealQuiz(s) {
           if (window.confetti) confetti(50);
         }
       };
+      const spk = b.querySelector('.opt-spk');
+      if (spk) spk.onclick = (e) => { e.stopPropagation(); speak(opt); };
       qel.appendChild(b);
     });
     qbox.appendChild(qel);
+    if (qi === 0) setTimeout(() => speak(item.q), 400);   // 自动朗读第一题题干
   });
 }
 

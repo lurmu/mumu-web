@@ -283,30 +283,27 @@ function playSentence(text) {
   });
 }
 
-function speak(text, rate = 0.75) {
+/* ============ 全局统一朗读（豆包在线为主，云夏离线兜底） ============
+   全站只有一种童声：在线优先用豆包「甜美小源」（经 /tts 同源代理，Key 在服务端），
+   失败/断网则回退云夏离线包（单字/整词/整句），绝不混入系统或 Edge 等其它音色。 */
+function globalSpeak(text) {
   if (App.state.settings.voice_on === '0') return;
   text = String(text == null ? '' : text).trim();
   if (!text) return;
-  // ① 整句命中 Piper 自然语音包（开源、无外部 API）→ 自然流畅整句朗读
-  if (SENTENCE_MAP && SENTENCE_MAP[text]) { playSentence(text); return; }
-  if (!SENTENCE_MAP) {
-    loadSentenceMap().then(() => { if (SENTENCE_MAP[text]) playSentence(text); else speakDecompose(text); });
+  if (window.OnlineTTS && OnlineTTS.enabled) {
+    OnlineTTS.play(text).then(ok => { if (!ok) fallbackOffline(text); }).catch(() => fallbackOffline(text));
     return;
   }
-  // ② 整词/单字命中云夏离线包 → 直接播
-  if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
-  // ②.5 在线兜底：未命中离线包 → 尝试在线整句合成（前端直连微软 TTS，晓晓女声自然清晰）
-  //      合成成功则整句自然朗读；失败（断网/被限流）自动退回拆单字，不影响功能。
-  const _onlineFallback = () => {
-    if (window.OnlineTTS && OnlineTTS.enabled) {
-      OnlineTTS.play(text).then(ok => { if (!ok) speakDecompose(text); });
-    } else {
-      speakDecompose(text);
-    }
-  };
-  if (!AUDIO_MAP) { loadAudioMap().then(() => { if (AUDIO_MAP[text]) playPkg(text); else _onlineFallback(); }); return; }
-  _onlineFallback();
+  fallbackOffline(text);
 }
+/* 离线兜底：云夏儿童音离线包（整词/单字），保证零网络也有纯童声 */
+function fallbackOffline(text) {
+  if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
+  speakDecompose(text);
+}
+/* 对外朗读入口（保留原签名兼容既有调用） */
+function speak(text, rate) { globalSpeak(text); }
+window.globalSpeak = globalSpeak;
 
 /* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
    支持 暂停 / 继续 / 重读，绝不退回系统机器音（保证全站只有这一种童声）。
@@ -324,23 +321,40 @@ function loadStorySentences() {
   return STORY_SENTENCE_LOADING;
 }
 
-/* 每日故事整句播放器：整句优先（natural）→ 整词贪心 → 单字兜底。
+/* 故事整句音频单元：豆包在线（统一童声）优先，云夏整句/整词/单字离线兜底 */
+async function audioForUnit(ch) {
+  if (window.OnlineTTS && OnlineTTS.enabled) {
+    const url = await OnlineTTS.synthURL(ch).catch(() => null);
+    if (url) { const a = new Audio(); a.src = url; a._objUrl = url; return a; }
+  }
+  let rel = null;
+  if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) rel = 'audio/stories/' + STORY_SENTENCE_MAP[ch];
+  else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
+  if (rel) {
+    const a = new Audio();
+    if (_audioBlobs && _audioBlobs.has(rel)) {
+      const u = URL.createObjectURL(_audioBlobs.get(rel)); a.src = u; a._objUrl = u;
+    } else if (AUDIO_MODE === 'raw') { a.src = rel; }
+    else return null;
+    return a;
+  }
+  return null;
+}
+
+/* 每日故事整句播放器：豆包在线（统一童声）优先，云夏整句/整词/单字离线兜底。
    返回控制器：{ start, pause, resume, restart, stop, isPlaying, isPaused, isDone } */
 function makeStoryPlayer(text, onDone) {
   const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
-  const SENT_END = /[。！？…\n\r]/;            // 句子结束边界（与 Python 生成端一致）
-  const MAX_WORD_LEN = 6;                        // 词库最长常用词长度（贪心匹配整词，朗读更自然）
-  // 整句优先：按句末标点/换行切句，句子在音频包则整句播；否则整词贪心；再否则单字
+  const SENT_END = /[。！？…\n\r]/;
+  const MAX_WORD_LEN = 6;
   function tokenizeStory(txt) {
     const units = [];
-    // 先按句切分（与生成端 re.split(r"(?<=[。！？…\n])") 等价）
     let cur = '';
     for (const ch of txt) {
       cur += ch;
       if (SENT_END.test(ch)) { units.push(cur); cur = ''; }
     }
     if (cur) units.push(cur);
-    // 对每个句子：命中整句包 → 保留整句；否则拆成整词/单字
     const out = [];
     for (const sent of units) {
       if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[sent]) { out.push(sent); continue; }
@@ -348,54 +362,36 @@ function makeStoryPlayer(text, onDone) {
       let i = 0;
       while (i < chars.length) {
         const ch = chars[i];
-        if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }  // 去空白
-        if (PUNCT.test(ch)) { out.push(ch); i++; continue; }               // 标点：单独保留
+        if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
+        if (PUNCT.test(ch)) { out.push(ch); i++; continue; }
         let matched = false;
         const maxLen = Math.min(MAX_WORD_LEN, chars.length - i);
-        for (let L = maxLen; L >= 2; L--) {                                // 从长到短尝试整词
+        for (let L = maxLen; L >= 2; L--) {
           const w = chars.slice(i, i + L).join('');
           if (AUDIO_MAP && AUDIO_MAP[w]) { out.push(w); i += L; matched = true; break; }
         }
-        if (!matched) { out.push(ch); i++; }                               // 无整词 → 单字兜底
+        if (!matched) { out.push(ch); i++; }
       }
     }
     return out;
   }
   const units = tokenizeStory(String(text || ''));
-  let cursor = 0;                                // 下一个待播放单位下标
-  let phase = 'idle';                            // idle | playing | paused | done | stopped
+  let cursor = 0;
+  let phase = 'idle';
   let curAudio = null;
-  let token = 0;                                 // 每次 restart/stop 自增，作废旧的异步链
-  const STEP_GAP = 90;                           // 词/字之间的自然间隔(ms)，避免连读过快
-  function punctPause(ch) {                      // 按标点类型分级停顿，贴近文章朗读语速
-    if (ch === '\n' || ch === '\r') return 680; // 段落换行：长停顿
-    if (/[，、；：]/.test(ch)) return 220;        // 句中轻停顿（逗号/顿号/分号/冒号）
-    if (/[。！？…—]/.test(ch)) return 520;        // 句末长停顿（句号/叹号/问号/省略号/破折号）
+  let token = 0;
+  const STEP_GAP = 90;
+  function punctPause(ch) {
+    if (ch === '\n' || ch === '\r') return 680;
+    if (/[，、；：]/.test(ch)) return 220;
+    if (/[。！？…—]/.test(ch)) return 520;
     return 200;
   }
-
-  function audioFor(ch) {
-    let rel = null;
-    if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) rel = 'audio/stories/' + STORY_SENTENCE_MAP[ch];
-    else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
-    if (!rel) return null;
-    const a = new Audio();
-    if (_audioBlobs && _audioBlobs.has(rel)) {
-      try { a.src = URL.createObjectURL(_audioBlobs.get(rel)); } catch (e) {}
-    } else if (AUDIO_MODE === 'raw') {
-      a.src = rel;
-    } else {
-      return null;
-    }
-    return a;
-  }
-
   function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
-
   function playOne(a) {
     return new Promise(resolve => {
       let settled = false;
-      const fin = r => { if (!settled) { settled = true; resolve(r); } };
+      const fin = r => { if (!settled) { settled = true; if (a._objUrl) { try { URL.revokeObjectURL(a._objUrl); } catch (e) {} } resolve(r); } };
       a.onended = () => fin('end');
       a.onerror = () => fin('err');
       curAudio = a;
@@ -403,43 +399,29 @@ function makeStoryPlayer(text, onDone) {
       if (p && p.catch) p.catch(() => fin('err'));
     });
   }
-
   async function run(myToken) {
     phase = 'playing';
     while (cursor < units.length) {
-      if (myToken !== token) return;             // 已被 restart/stop 作废
-      if (phase === 'paused') return;            // 挂起，等待 resume 唤醒
+      if (myToken !== token) return;
+      if (phase === 'paused') return;
       const ch = units[cursor];
-      // 整句优先：句子（含标点）命中整句音频包 → 直接播放，不按标点处理
       if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) {
-        const a = audioFor(ch);
+        const a = await audioForUnit(ch);
         if (!a) { cursor++; continue; }
-        curAudio = a;
-        await playOne(a);
+        curAudio = a; await playOne(a);
         if (myToken !== token) return;
-        cursor++;
-        continue;                                 // 整句音频自带停顿，不再加 STEP_GAP
+        cursor++; continue;
       }
-      if (PUNCT.test(ch)) {                       // 单个标点：分级停顿，不发声
-        cursor++;
-        await delay(punctPause(ch));
-        continue;
-      }
-      const a = audioFor(ch);                     // 无音频的字（如生僻字）静默跳过
+      if (PUNCT.test(ch)) { cursor++; await delay(punctPause(ch)); continue; }
+      const a = await audioForUnit(ch);
       if (!a) { cursor++; continue; }
-      curAudio = a;
-      await playOne(a);
+      curAudio = a; await playOne(a);
       if (myToken !== token) return;
       cursor++;
-      await delay(STEP_GAP);                      // 词/字间自然间隔，更贴近朗读语速
+      await delay(STEP_GAP);
     }
-    if (myToken === token) {
-      phase = 'done';
-      curAudio = null;
-      if (onDone) onDone();
-    }
+    if (myToken === token) { phase = 'done'; curAudio = null; if (onDone) onDone(); }
   }
-
   function start() { token++; cursor = 0; run(token); }
   function pause() {
     if (phase !== 'playing') return false;
@@ -449,25 +431,15 @@ function makeStoryPlayer(text, onDone) {
   }
   function resume() {
     if (phase !== 'paused') return false;
-    // 当前字仍停在暂停中 → 继续播它；否则（如停在标点延迟）从 cursor 重新跑
     if (curAudio && curAudio.currentTime > 0 && !curAudio.ended) {
       phase = 'playing';
-      const p = curAudio.play();
-      if (p && p.catch) p.catch(() => {});
+      const p = curAudio.play(); if (p && p.catch) p.catch(() => {});
       return true;
     }
-    const t = ++token;
-    run(t);
-    return true;
+    const t = ++token; run(t); return true;
   }
   function restart() { stop(); start(); }
-  function stop() {
-    phase = 'stopped';
-    token++;
-    if (curAudio) { try { curAudio.pause(); } catch (e) {} }
-    curAudio = null;
-  }
-
+  function stop() { phase = 'stopped'; token++; if (curAudio) { try { curAudio.pause(); } catch (e) {} } curAudio = null; }
   return {
     start, pause, resume, restart, stop,
     get isPlaying() { return phase === 'playing'; },
@@ -476,6 +448,7 @@ function makeStoryPlayer(text, onDone) {
   };
 }
 window.makeStoryPlayer = makeStoryPlayer;
+
 
 /* 拆单字逐个播（云夏离线包），用于未命中整句/整词时的兜底 */
 function speakDecompose(text) {
@@ -509,6 +482,15 @@ function speakPinyin(syl) {
   if (!syl) return;
   let key = (syl === 'ü') ? 'lǜ' : syl;   // 单 ü 无独立音频，归为 lǜ
   const base = stripTone(key);
+  // 在线优先用豆包统一童声（全站同一种声音），失败/断网则回退云夏离线音节包（同音色兜底）
+  if (window.OnlineTTS && OnlineTTS.enabled) {
+    OnlineTTS.play(key).then(ok => { if (!ok) fallbackPy(key, base); }).catch(() => fallbackPy(key, base));
+    return;
+  }
+  fallbackPy(key, base);
+}
+/* 拼音音节离线兜底：云夏儿童音离线包（带调号 / 去调号两级匹配），保证零网络也有纯童声 */
+function fallbackPy(key, base) {
   const run = () => {
     if (playEdgeVoice(key, null)) return;             // ① 带调号精确匹配
     if (base !== key && playEdgeVoice(base, null)) return;  // ② 去调号匹配
