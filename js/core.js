@@ -285,24 +285,26 @@ function playSentence(text) {
 
 /* ============ 全局统一朗读（豆包在线为主，云夏离线兜底） ============
    全站只有一种童声：在线优先用豆包「甜美小源」（经 /tts 同源代理，Key 在服务端），
-   失败/断网则回退云夏离线包（单字/整词/整句），绝不混入系统或 Edge 等其它音色。 */
-function globalSpeak(text) {
+   失败/断网则回退云夏离线包（单字/整词/整句），绝不混入系统或 Edge 等其它音色。
+   rate：可选语速（0.5~2，默认 1 常速）。场景约定：汉字/拼音学习 0.9，故事听读 0.85，测试/奖励 1.0。 */
+function globalSpeak(text, rate) {
   if (App.state.settings.voice_on === '0') return;
   text = String(text == null ? '' : text).trim();
   if (!text) return;
+  const sp = (rate && rate > 0 && rate !== 1) ? rate : undefined;
   if (window.OnlineTTS && OnlineTTS.enabled) {
-    OnlineTTS.play(text).then(ok => { if (!ok) fallbackOffline(text); }).catch(() => fallbackOffline(text));
+    OnlineTTS.play(text, sp).then(ok => { if (!ok) fallbackOffline(text, sp); }).catch(() => fallbackOffline(text, sp));
     return;
   }
-  fallbackOffline(text);
+  fallbackOffline(text, sp);
 }
 /* 离线兜底：云夏儿童音离线包（整词/单字），保证零网络也有纯童声 */
-function fallbackOffline(text) {
+function fallbackOffline(text, rate) {
   if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
   speakDecompose(text);
 }
-/* 对外朗读入口（保留原签名兼容既有调用） */
-function speak(text, rate) { globalSpeak(text); }
+/* 对外朗读入口（rate 为语速，历史调用 speak(text) 不受影响） */
+function speak(text, rate) { globalSpeak(text, rate); }
 window.globalSpeak = globalSpeak;
 
 /* 长文本朗读（用于每日故事）：使用与汉字发音完全一致的「微软·云夏 儿童音」离线包逐字播放，
@@ -321,10 +323,10 @@ function loadStorySentences() {
   return STORY_SENTENCE_LOADING;
 }
 
-/* 故事整句音频单元：豆包在线（统一童声）优先，云夏整句/整词/单字离线兜底 */
+/* 故事整句音频单元：豆包在线（统一童声，0.85 听读语速）优先，云夏整句/整词/单字离线兜底 */
 async function audioForUnit(ch) {
   if (window.OnlineTTS && OnlineTTS.enabled) {
-    const url = await OnlineTTS.synthURL(ch).catch(() => null);
+    const url = await OnlineTTS.synthURL(ch, 0.85).catch(() => null);
     if (url) { const a = new Audio(); a.src = url; a._objUrl = url; return a; }
   }
   let rel = null;
@@ -561,13 +563,32 @@ function setReward(r) {
 
 /* ---------- 视图切换 ---------- */
 const VIEW_INIT = {};
+/* 子视图归属主 tab：点击子视图时高亮对应的主 tab（故事→学习, 测试/游戏/描红→乐园, 报告/荣誉/词库/设置→我的） */
+const VIEW_MAIN = {
+  story: 'learn',
+  exam: 'play', game: 'play', name: 'play',
+  honor: 'mine', report: 'mine', words: 'mine', parent: 'mine',
+};
 function go(view) {
   App.view = view;
-  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
+  const main = VIEW_MAIN[view] || view;
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === main));
   $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (view === 'home' && window.refreshHome) refreshHome();   // 回到首页即刷新今日进度（学/复习/测试/游戏都会同步）
   if (VIEW_INIT[view]) VIEW_INIT[view]();
+  // 子视图顶部加「返回」栏（点击回到所属主 tab）
+  if (VIEW_MAIN[view]) ensureBackBar(main);
+}
+
+/* 子视图顶部插入返回栏（幂等：已有则跳过） */
+function ensureBackBar(main) {
+  const v = document.getElementById('view-' + App.view);
+  if (!v || v.querySelector('.back-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'back-bar';
+  bar.innerHTML = `<button class="btn btn-ghost btn-mini" onclick="go('${main}')">← 返回${main === 'learn' ? '学习' : main === 'play' ? '乐园' : main === 'mine' ? '我的' : ''}</button>`;
+  v.insertBefore(bar, v.firstChild);
 }
 
 /* ---------- 简易图表（无依赖 Canvas） ---------- */

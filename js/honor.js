@@ -15,8 +15,10 @@ async function checkMedals() {
   if (defs.length === 1) {
     const m = defs[0];
     toast('🏅 解锁新勋章：' + m.emoji + ' ' + m.name + '（' + m.desc + '）');
+    speak('恭喜解锁新勋章！' + m.name + '！' + m.desc);
   } else {
     toast('🏅 一口气解锁了 ' + defs.length + ' 枚新勋章！快去荣誉墙看看～');
+    speak('恭喜你，一口气解锁了 ' + defs.length + ' 枚新勋章！');
   }
   confetti(70);
   return defs.length;
@@ -29,7 +31,7 @@ function medalTile(def, earned, stats) {
   const pct = goal ? Math.round(cur / goal * 100) : 100;
   const cls = 'mtile' + (earned ? '' : ' locked');
   const prog = earned ? '已点亮 ✨' : (cur > 0 ? (cur + ' / ' + goal) : '还差 ' + goal);
-  return `<div class="${cls}" style="--mc:${def.color}" title="${esc(def.name)} · ${esc(def.desc)}">
+  return `<div class="${cls}" style="--mc:${def.color}" title="${esc(def.name)} · ${esc(def.desc)}" onclick="speak('${esc(def.name)}，${esc(def.desc)}')">
       <div class="mt-ring" style="border-color:${def.color}">
         <span class="mt-emoji">${def.emoji}</span>
       </div>

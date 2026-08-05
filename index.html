@@ -7,7 +7,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>木木识字 · 儿童识字工作台</title>
-<link rel="stylesheet" href="css/style.css?v=20260805j">
+<link rel="stylesheet" href="css/style.css?v=20260805k">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><circle cx='24' cy='26' r='15' fill='%239AD9AE' stroke='%234FA876' stroke-width='3'/><path d='M24 11 V6' stroke='%236B4A2B' stroke-width='3' stroke-linecap='round'/><path d='M24 9 C20 6 15 7 14 11 C19 12 23 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><path d='M24 9 C28 6 33 7 34 11 C29 12 25 11 24 9 Z' fill='%236FCB87' stroke='%233F9E5C' stroke-width='1.5'/><circle cx='19' cy='25' r='2.4' fill='%233A322C'/><circle cx='29' cy='25' r='2.4' fill='%233A322C'/><circle cx='15.5' cy='29' r='2.2' fill='%23FFB3C7'/><circle cx='32.5' cy='29' r='2.2' fill='%23FFB3C7'/><path d='M20 30 C22 33 26 33 28 30' stroke='%233A322C' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>">
 </head>
 <body data-theme="macaron">
@@ -40,12 +40,9 @@
 <!-- ============ 导航 ============ -->
 <nav class="tabbar" id="tabbar">
   <button class="tab active" data-view="home"><span class="tic" data-ic="home"></span>首页</button>
-  <button class="tab" data-view="learn"><span class="tic" data-ic="book"></span>今日学习</button>
-  <button class="tab" data-view="story"><span class="tic" data-ic="book2"></span>每日故事</button>
-  <button class="tab" data-view="name"><span class="tic" data-ic="pen"></span>姓名描红</button>
-  <button class="tab" data-view="ce"><span class="tic" data-ic="game"></span>测一练</button>
-  <button class="tab" data-view="honor"><span class="tic" data-ic="honor"></span>荣誉墙</button>
-  <button class="tab" data-view="pc"><span class="tic" data-ic="gear"></span>家长中心</button>
+  <button class="tab" data-view="learn"><span class="tic" data-ic="book"></span>学习</button>
+  <button class="tab" data-view="play"><span class="tic" data-ic="game"></span>乐园</button>
+  <button class="tab" data-view="mine"><span class="tic" data-ic="gear"></span>我的</button>
 </nav>
 
 <main id="main">
@@ -85,19 +82,20 @@
     <div class="progress-break" id="progressBreak">📖 学 0 · 🔁 复习 0 · 📝 测试 0 · 🎮 玩 0</div>
     <div class="quick-row">
       <button class="quick-btn q1" data-go="learn"><span class="tic" data-ic="study" data-size="40"></span>每日学习</button>
-      <button class="quick-btn q2" data-go="story"><span class="tic" data-ic="book2" data-size="40"></span>每日故事</button>
-      <button class="quick-btn q3" data-go="ce"><span class="tic" data-ic="game" data-size="40"></span>测一练</button>
-      <button class="quick-btn q4" data-go="name"><span class="tic" data-ic="pen" data-size="40"></span>姓名描红</button>
+      <button class="quick-btn q2" data-go="learn" data-sub="story"><span class="tic" data-ic="book2" data-size="40"></span>每日故事</button>
+      <button class="quick-btn q3" data-go="play"><span class="tic" data-ic="game" data-size="40"></span>乐园</button>
+      <button class="quick-btn q4" data-go="mine"><span class="tic" data-ic="pen" data-size="40"></span>我的</button>
     </div>
   </div>
 
 </section>
 
-<!-- ============ 今日学习（汉字 + 拼音 二选一） ============ -->
+<!-- ============ 学习（汉字 + 拼音 + 故事 三合一） ============ -->
 <section class="view" id="view-learn">
   <div class="learn-mode" id="learnMode">
-    <button class="lm-btn active" data-m="hanzi"><span class="tic" data-ic="book"></span>📚 汉字学习</button>
-    <button class="lm-btn" data-m="pinyin"><span class="tic" data-ic="pinyin"></span>🔤 拼音学习</button>
+    <button class="lm-btn active" data-m="hanzi"><span class="tic" data-ic="book"></span>📚 汉字</button>
+    <button class="lm-btn" data-m="pinyin"><span class="tic" data-ic="pinyin"></span>🔤 拼音</button>
+    <button class="lm-btn" data-m="story"><span class="tic" data-ic="book2"></span>📖 故事</button>
   </div>
 
   <div id="hanziPane">
@@ -124,6 +122,7 @@
   </div>
 
   <div id="pinyinBody" style="display:none"><div class="card"><div class="card-loading">加载中…</div></div></div>
+  <div id="storyBody" style="display:none"><div class="card"><div class="card-loading">加载中…</div></div></div>
 </section>
 
 <!-- ============ 识字测试 ============ -->
@@ -136,28 +135,40 @@
   <div class="card" id="gameCard"></div>
 </section>
 
-<!-- ============ 荣誉墙 ============ -->
-<section class="view" id="view-honor">
-  <div id="honorBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
+<!-- ============ 姓名描红 ============ -->
+<section class="view" id="view-name">
+  <div class="card"><div class="card-loading">加载中…</div></div>
 </section>
 
-<!-- ============ 测一练（识字测试 + 游戏乐园） ============ -->
-<section class="view" id="view-ce">
+<!-- ============ 每日故事 ============ -->
+<section class="view" id="view-story">
+  <div class="card"><div class="card-loading">加载中…</div></div>
+</section>
+
+<!-- ============ 乐园（识字测试 + 游戏乐园 + 姓名描红） ============ -->
+<section class="view" id="view-play">
   <div class="hub">
-    <div class="hub-head"><h2>🎯 测一练</h2><span>测一测记得牢不牢，玩一玩更带劲</span></div>
+    <div class="hub-head"><h2>🎡 乐园</h2><span>测一测记得牢不牢，玩一玩更带劲</span></div>
     <button class="hub-card" onclick="go('exam')"><span class="hub-emo">📝</span><b>识字测试</b><i>看看认了多少字</i></button>
     <button class="hub-card" onclick="go('game')"><span class="hub-emo">🎮</span><b>游戏乐园</b><i>在玩中巩固记忆</i></button>
+    <button class="hub-card" onclick="go('name')"><span class="hub-emo">✏️</span><b>姓名描红</b><i>把自己的名字写漂亮</i></button>
   </div>
 </section>
 
-<!-- ============ 家长中心（报告 + 词库 + 设置） ============ -->
-<section class="view" id="view-pc">
+<!-- ============ 我的（报告 + 荣誉 + 词库 + 设置） ============ -->
+<section class="view" id="view-mine">
   <div class="hub">
-    <div class="hub-head"><h2>👨‍👩‍👧 家长中心</h2><span>了解进度，管理内容与设置</span></div>
+    <div class="hub-head"><h2>👨‍👩‍👧 我的</h2><span>了解进度，管理内容与设置</span></div>
     <button class="hub-card" onclick="go('report')"><span class="hub-emo">📊</span><b>学习报告</b><i>AI 分析与成长曲线</i></button>
+    <button class="hub-card" onclick="go('honor')"><span class="hub-emo">🏅</span><b>荣誉墙</b><i>看看集齐了多少勋章</i></button>
     <button class="hub-card" onclick="go('words')"><span class="hub-emo">📚</span><b>词库管理</b><i>增删汉字与组词</i></button>
     <button class="hub-card" onclick="go('parent')"><span class="hub-emo">⚙️</span><b>设置</b><i>年级 / 语音 / AI / 云端</i></button>
   </div>
+</section>
+
+<!-- ============ 荣誉墙 ============ -->
+<section class="view" id="view-honor">
+  <div id="honorBody"><div class="card"><div class="card-loading">加载中…</div></div></div>
 </section>
 
 <!-- ============ 学习报告 ============ -->
@@ -209,30 +220,30 @@
 <div id="confetti"></div>
 
 <!-- 加载顺序：seed → db → account → api → 核心 → 各模块 -->
-<script src="js/seed.js?v=20260805j"></script>
-<script src="js/icons.js?v=20260805j"></script>
-<script src="js/db.js?v=20260805j"></script>
-<script src="js/account.js?v=20260805j"></script>
-<script src="js/api.js?v=20260805j"></script>
-<script src="js/emoji_map.js?v=20260805j"></script>
-<script src="js/vendor/jszip.min.js?v=20260805j"></script>
-<script src="js/online-tts.js?v=20260805j"></script>
-<script src="js/core.js?v=20260805j"></script>
-<script src="js/learn.js?v=20260805j"></script>
-<script src="js/exam.js?v=20260805j"></script>
-<script src="js/words.js?v=20260805j"></script>
-<script src="js/game.js?v=20260805j"></script>
-<script src="js/parent.js?v=20260805j"></script>
-<script src="js/honor.js?v=20260805j"></script>
-<script src="js/report.js?v=20260805j"></script>
-<script src="js/name.js?v=20260805j"></script>
+<script src="js/seed.js?v=20260805k"></script>
+<script src="js/icons.js?v=20260805k"></script>
+<script src="js/db.js?v=20260805k"></script>
+<script src="js/account.js?v=20260805k"></script>
+<script src="js/api.js?v=20260805k"></script>
+<script src="js/emoji_map.js?v=20260805k"></script>
+<script src="js/vendor/jszip.min.js?v=20260805k"></script>
+<script src="js/online-tts.js?v=20260805k"></script>
+<script src="js/core.js?v=20260805k"></script>
+<script src="js/learn.js?v=20260805k"></script>
+<script src="js/exam.js?v=20260805k"></script>
+<script src="js/words.js?v=20260805k"></script>
+<script src="js/game.js?v=20260805k"></script>
+<script src="js/parent.js?v=20260805k"></script>
+<script src="js/honor.js?v=20260805k"></script>
+<script src="js/report.js?v=20260805k"></script>
+<script src="js/name.js?v=20260805k"></script>
 <!-- 云端同步（Supabase）：UMD 全局变量 supabase；本地优先，未配置不影响使用 -->
-<script src="js/vendor/supabase.min.js?v=20260805j"></script>
+<script src="js/vendor/supabase.min.js?v=20260805k"></script>
 <!-- 部署期后端配置：填写一次即可让注册/登录直连后端，进度自动同步 -->
-<script src="js/cloud-config.js?v=20260805j"></script>
-<script src="js/cloud.js?v=20260805j"></script>
-<script src="js/story.js?v=20260805j"></script>
-<script src="js/pinyin.js?v=20260805j"></script>
-<script src="js/main.js?v=20260805j"></script>
+<script src="js/cloud-config.js?v=20260805k"></script>
+<script src="js/cloud.js?v=20260805k"></script>
+<script src="js/story.js?v=20260805k"></script>
+<script src="js/pinyin.js?v=20260805k"></script>
+<script src="js/main.js?v=20260805k"></script>
 </body>
 </html>

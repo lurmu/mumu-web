@@ -151,18 +151,44 @@ function storyDayIndex() {
   return Math.floor((now - start) / 86400000) % STORIES.length;
 }
 
+/* AI 推荐今日故事：根据已学汉字，从故事库挑最贴近的一篇（本地词频匹配优先，AI 增强为补充说明）
+   返回 Promise<{idx, reason}>；失败/未开启 → 默认当日篇 */
+async function storyAiPick() {
+  const def = { idx: storyDayIndex(), reason: '' };
+  try {
+    if (typeof Api === 'undefined' || !App.state.settings) return def;
+    const s = App.state.settings;
+    if (!(s.deepseek_on === '1' && s.deepseek_api_key)) return def;
+    // 取最近学的 20 个字
+    const d = await apiGet('/api/learn/today', {}).catch(() => null);
+    const words = (d && d.words) || [];
+    const chars = words.slice(0, 20).map(w => w.char).join('');
+    if (chars.length < 3) return def;
+    const titles = STORIES.map((st, i) => `${i + 1}.《${st.title}》`).join('\n');
+    const prompt = `小朋友最近在学这些字：${chars}。\n可选故事：\n${titles}\n请选一篇最适合他现在读的故事（与学过的字相关、情节适合当前识字水平），只输出 JSON：{"idx":数字(1~${STORIES.length}),"reason":"简短理由(≤15字)"}，不要额外文字。`;
+    const tip = await Api.deepseekChat('你是儿童阅读启蒙老师，严格只输出 JSON。', prompt, s);
+    const parsed = JSON.parse(tip);
+    const idx = Number(parsed.idx);
+    if (idx >= 1 && idx <= STORIES.length) return { idx: idx - 1, reason: parsed.reason || '' };
+    return def;
+  } catch (e) { return def; }
+}
+
 function weekdayCN(d) {
   return ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
 }
 
 function loadStory() {
   const root = document.getElementById('view-story');
-  if (!root) return;
+  // 学习页内嵌模式：优先渲染到 #storyBody（三合一），无则用独立视图 #view-story
+  const host = document.getElementById('storyBody') || root;
+  if (!host) return;
   const now = new Date();
   const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 星期${weekdayCN(now)}`;
   const todayIdx = storyDayIndex();
   let currentIdx = todayIdx;
   let player = null;
+  let aiReason = '';
 
   const reads = getReads();
   const pickerHtml = STORIES.map((st, i) => `
@@ -171,7 +197,7 @@ function loadStory() {
       <span class="chip-reads">📖 ${reads[i] || 0} 次${i === todayIdx ? ' · 今日' : ''}</span>
     </button>`).join('');
 
-  root.innerHTML = `
+  host.innerHTML = `
     <div class="card story-card-wrap">
       <div class="card-head"><h2>📖 每日故事</h2><span style="color:var(--ink-soft)">${dateStr}</span></div>
       <div class="story-picker" id="storyPicker">${pickerHtml}</div>
@@ -182,6 +208,16 @@ function loadStory() {
   const readerEl = document.getElementById('storyReader');
   const quizEl = document.getElementById('storyQuiz');
   const pickerEl = document.getElementById('storyPicker');
+
+  // AI 推荐今日故事（异步，成功则切到推荐篇并提示理由）
+  storyAiPick().then(pick => {
+    if (pick.idx !== currentIdx) {
+      currentIdx = pick.idx;
+      aiReason = pick.reason || '';
+      pickerEl.querySelectorAll('.story-chip').forEach(c => c.classList.toggle('active', Number(c.dataset.idx) === pick.idx));
+      renderReader(pick.idx);
+    }
+  });
 
   function refreshChip(idx) {
     const chip = pickerEl.querySelector(`.story-chip[data-idx="${idx}"] .chip-reads`);
@@ -195,7 +231,7 @@ function loadStory() {
     quizEl.innerHTML = '';
     if (player) { player.stop(); player = null; }
     readerEl.innerHTML = `
-      <h3 class="story-title">《${esc(s.title)}》</h3>
+      <h3 class="story-title">《${esc(s.title)}》${aiReason ? `<span class="story-ai-reason">🤖 ${esc(aiReason)}</span>` : ''}</h3>
       <div class="story-body" id="storyBody">${paras}</div>
       <div class="story-actions" id="storyActions">
         <button class="btn btn-primary btn-xl" id="btnPlayStory">▶ 朗读故事</button>

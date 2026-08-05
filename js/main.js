@@ -46,6 +46,27 @@ async function refreshHome(applySettings) {
   if (applySettings && App.view === 'learn') loadLearn();
   // 静默写回已达成成就（老用户首次进入即点亮里程碑勋章，不弹窗）
   apiGet('/api/medals/progress').catch(() => {});
+  loadAiTip();  // AI 每日一句话（本地语录兜底，不阻塞渲染）
+}
+
+/* AI 每日一句话：显示在首页问候下方，点击可朗读 */
+let _tipShown = false;
+async function loadAiTip() {
+  try {
+    const d = await apiGet('/api/ai/tip').catch(() => null);
+    if (!d || !d.tip) return;
+    let el = $('#heroTip2');
+    if (!el) {
+      const hero = document.querySelector('.hero');
+      if (!hero) return;
+      hero.insertAdjacentHTML('beforeend', `<p class="hero-tip2" id="heroTip2" title="点我朗读">💬 ${esc(d.tip)}</p>`);
+      el = $('#heroTip2');
+      el.onclick = () => globalSpeak(d.tip);
+    } else {
+      el.innerHTML = `💬 ${esc(d.tip)}`;
+    }
+    if (!_tipShown) { _tipShown = true; }
+  } catch (e) { /* 忽略 */ }
 }
 
 /* ---------- 全局事件绑定 ---------- */
@@ -58,7 +79,14 @@ function bindGlobal() {
     if (view === 'home') setTimeout(() => globalSpeak($('#helloText').textContent), 350);  // 首页问候
   });
   $('.brand').onclick = () => go('home');
-  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+  $$('[data-go]').forEach(b => b.onclick = () => {
+    const view = b.dataset.go;
+    if (view === 'learn' && b.dataset.sub) {
+      // 首页快捷入口：每日故事 → 进学习页并切到故事模式
+      Learn.mode = b.dataset.sub;
+    }
+    go(view);
+  });
 
   $('#btnNextStep').onclick = nextStep;
   $('#btnPrevWord').onclick = prevWord;

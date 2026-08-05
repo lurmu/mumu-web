@@ -402,11 +402,33 @@ const Api = (function () {
   function examQuiz(q) {
     const count = int(q.get('count', [20])[0], 20);
     const grade = q.get('grade', ['all'])[0];
-    let rows;
-    if (grade === 'all') rows = Q('SELECT * FROM words ORDER BY RANDOM() LIMIT ?', [count]);
-    else rows = Q('SELECT * FROM words WHERE grade=? ORDER BY RANDOM() LIMIT ?', [int(grade, 1), count]);
-    const questions = rows.map((w, i) => makeQuestion(w, i));
-    return { questions, count: questions.length };
+    const weakFirst = q.get('weak', ['1'])[0] === '1';
+    const weakCount = Math.min(count, Math.ceil(count * 0.4));   // 40% 给薄弱字（个性化巩固）
+    let rows = [];
+    // 优先取薄弱/错过多的字（个性化出题：针对孩子易错的字）
+    if (weakFirst && weakCount >= 2) {
+      if (grade === 'all') rows = Q('SELECT w.* FROM words w JOIN review_state r ON r.word_id=w.id WHERE r.is_weak=1 OR r.total_wrong>0 ORDER BY r.total_wrong DESC LIMIT ?', [weakCount]);
+      else rows = Q('SELECT w.* FROM words w JOIN review_state r ON r.word_id=w.id WHERE (r.is_weak=1 OR r.total_wrong>0) AND w.grade=? ORDER BY r.total_wrong DESC LIMIT ?', [int(grade, 1), weakCount]);
+    }
+    const have = rows.length;
+    const need = count - have;
+    if (need > 0) {
+      const used = rows.map(w => w.id);
+      const ph = used.length ? used.map(() => '?').join(',') : '';
+      let fresh;
+      if (grade === 'all') fresh = ph ? Q(`SELECT * FROM words WHERE id NOT IN (${ph}) ORDER BY RANDOM() LIMIT ?`, [...used, need]) : Q('SELECT * FROM words ORDER BY RANDOM() LIMIT ?', [need]);
+      else fresh = ph ? Q(`SELECT * FROM words WHERE grade=? AND id NOT IN (${ph}) ORDER BY RANDOM() LIMIT ?`, [int(grade, 1), ...used, need]) : Q('SELECT * FROM words WHERE grade=? ORDER BY RANDOM() LIMIT ?', [int(grade, 1), need]);
+      rows = rows.concat(fresh);
+    }
+    // 不足 count 时补充（可能词库量少）
+    if (rows.length < count) {
+      const haveIds = rows.map(w => w.id);
+      const ph = haveIds.length ? haveIds.map(() => '?').join(',') : '';
+      const more = ph ? Q(`SELECT * FROM words WHERE id NOT IN (${ph}) ORDER BY RANDOM() LIMIT ?`, [...haveIds, count - rows.length]) : Q('SELECT * FROM words ORDER BY RANDOM() LIMIT ?', [count - rows.length]);
+      rows = rows.concat(more);
+    }
+    const questions = rows.slice(0, count).map((w, i) => makeQuestion(w, i));
+    return { questions, count: questions.length, weak_first: have > 0 };
   }
   function examSubmit(body) {
     const items = body.items || [];
@@ -629,6 +651,49 @@ const Api = (function () {
     for (const k in src) { if (k === 'settings') continue; setSetting(k, src[k]); }
     return { ok: true, settings: getSettings() };
   }
+  /* AI 每日一句话：根据今日学习进度生成一句简短鼓励（失败回退本地语录） */
+  const LOCAL_TIPS = [
+    '今天也是认真学习的一天，你真棒！',
+    '多认识一个字，就多打开一扇窗！',
+    '坚持就是胜利，你已经很厉害了！',
+    '每天进步一点点，聚沙成塔！',
+    '爱读书的小朋友，运气不会差！',
+    '识字是打开知识大门的钥匙！',
+    '小树苗每天喝水才能长大，你每天学字也会越来越棒！',
+    '聪明在于勤奋，天才在于积累！'
+  ];
+  async function aiTip(q) {
+    const s = getSettings();
+    const st = (function () {
+      const learned = Q('SELECT COUNT(*) c FROM review_state')[0].c;
+      const todayLearned = Q("SELECT COUNT(*) c FROM learning_record WHERE date=? AND source='learn'", [today()])[0].c;
+      const due = Q('SELECT COUNT(*) c FROM review_state WHERE next_review<=?', [today()])[0].c;
+      const weak = Q('SELECT COUNT(*) c FROM review_state WHERE is_weak=1')[0].c;
+      const streak = (function () {
+        let n = 0; const d = new Date();
+        while (true) {
+          const ds = d.toISOString().slice(0, 10);
+          const c = Q("SELECT COUNT(*) c FROM learning_record WHERE date=?", [ds])[0].c;
+          if (!c) break;
+          n++; d.setDate(d.getDate() - 1);
+        }
+        return n;
+      })();
+      return { learned, todayLearned, due, weak, streak };
+    })();
+    const child = s.child_name || '小朋友';
+    // 仅当开启 AI 且配置了 key 时调用模型
+    if (s.deepseek_on === '1' && s.deepseek_api_key) {
+      try {
+        const system = '你是儿童识字启蒙的暖心小老师。根据孩子的学习数据，用一句话（不超过25字）鼓励小朋友继续学习。语气亲切、口语化、充满童趣，直接输出那句话，不要任何前缀符号引号。';
+        const user = `孩子叫${child}，已学${st.learned}字，今天学了${st.todayLearned}个，还有${st.due}个待复习，薄弱字${st.weak}个，连续学习${st.streak}天。请给一句鼓励的话。`;
+        const tip = (await deepseekChat(system, user, s)).trim();
+        if (tip && tip.length <= 40) return { tip, ai: true };
+      } catch (e) { /* 回退本地 */ }
+    }
+    const tip = LOCAL_TIPS[Math.floor(Math.random() * LOCAL_TIPS.length)];
+    return { tip, ai: false };
+  }
   function resetProgress(body) {
     if (body.confirm !== 'YES') return { ok: false, msg: '需要确认' };
     RUN('DELETE FROM review_state'); RUN('DELETE FROM learning_record'); RUN('DELETE FROM test_record');
@@ -642,6 +707,7 @@ const Api = (function () {
     '/api/exam/quiz': examQuiz, '/api/exam/history': examHistory, '/api/words': wordsList,
     '/api/game/data': gameData, '/api/report': report, '/api/settings': settingsGet,
     '/api/medals': medalProgress, '/api/medals/progress': medalProgress,
+    '/api/ai/tip': aiTip,
     '/api/words/export': wordsExportCsv
   };
   const POST = {

@@ -22,18 +22,19 @@
   let _enabled = true;
 
   /* 豆包语音合成（走同源代理 /tts，Key 在服务端）→ Blob(mp3) */
-  async function _getBlobDoubao(text) {
+  async function _getBlobDoubao(text, speed) {
     const t = String(text == null ? '' : text).trim();
     if (!t || t.length > 500) return null;
     if (!_enabled) return null;
-    const cacheKey = 'db:' + t;
+    const sp = speed && speed !== 1 ? speed : 1;
+    const cacheKey = 'db:' + (sp === 1 ? '' : sp + ':') + t;
     if (_memCache.has(cacheKey)) return _memCache.get(cacheKey);
-    if (_inflight.has(t)) return _inflight.get(t);
+    if (_inflight.has(cacheKey)) return _inflight.get(cacheKey);
     const p = (async () => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), DB_TIMEOUT);
       try {
-        const resp = await fetch(DB_URL + '?text=' + encodeURIComponent(t) + '&speaker=' + encodeURIComponent(DB_SPEAKER), {
+        const resp = await fetch(DB_URL + '?text=' + encodeURIComponent(t) + '&speaker=' + encodeURIComponent(DB_SPEAKER) + (sp !== 1 ? '&speed=' + sp : ''), {
           signal: ctrl.signal,
           cache: 'no-store',
         });
@@ -53,8 +54,8 @@
         clearTimeout(timer);
       }
     })();
-    _inflight.set(t, p);
-    try { return await p; } finally { _inflight.delete(t); }
+    _inflight.set(cacheKey, p);
+    try { return await p; } finally { _inflight.delete(cacheKey); }
   }
 
   function _playBlob(blob) {
@@ -71,15 +72,15 @@
 
   /* ===== 对外 API ===== */
   window.OnlineTTS = {
-    /* 合成并播放（返回 Promise<boolean>：是否成功出声）。仅豆包一种在线音源。 */
-    async play(text) {
-      const blob = await _getBlobDoubao(text);
+    /* 合成并播放（返回 Promise<boolean>：是否成功出声）。仅豆包一种在线音源。speed 可选（0.5~2，1=常速）。 */
+    async play(text, speed) {
+      const blob = await _getBlobDoubao(text, speed);
       if (blob) return _playBlob(blob);
       return false;                                  // 失败 → 由 core.js 回退云夏离线包
     },
     /* 仅合成，返回 Object URL（Blob 音频）。调用方负责用完后 revokeObjectURL。失败返回 null。 */
-    async synthURL(text) {
-      const blob = await _getBlobDoubao(text);
+    async synthURL(text, speed) {
+      const blob = await _getBlobDoubao(text, speed);
       if (blob) return URL.createObjectURL(blob);
       return null;
     },

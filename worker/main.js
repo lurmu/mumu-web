@@ -34,13 +34,14 @@ export default {
         return json('{"error":"empty text"}', 400);
       }
       const speaker = url.searchParams.get('speaker') || 'zh_female_tianmeixiaoyuan_uranus_bigtts';
+      const speed = Math.min(2, Math.max(0.5, parseFloat(url.searchParams.get('speed')) || 1));
 
       const body = JSON.stringify({
         user: { uid: 'mumu_web' },
         req_params: {
           text,
           speaker,
-          audio_params: { format: 'mp3', sample_rate: 24000 },
+          audio_params: { format: 'mp3', sample_rate: 24000, speed },
         },
       });
 

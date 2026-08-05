@@ -33,11 +33,13 @@ function cartoonMedal() {
 
 VIEW_INIT.learn = loadLearn;
 
-/* 入口：先复习（到期字），再学习（今日新字）；今日学习内可切「汉字 / 拼音」 */
+/* 入口：先复习（到期字），再学习（今日新字）；今日学习内可切「汉字 / 拼音 / 故事」 */
 async function loadLearn() {
   bindLearnMode();
   // 拼音学习模式：直接渲染拼音模块（与汉字学习并列，合并在「今日学习」内）
   if (Learn.mode === 'pinyin') { showPinyin(); return; }
+  // 故事模式：直接渲染故事模块（三合一）
+  if (Learn.mode === 'story') { showStoryPane(); return; }
   // 阶段一：学习前先复习今天该复习的字（合并自「智能复习 / 每日练习」的 quiz）
   const d = await apiGet('/api/review/due', { mode: 'due', limit: 15 }).catch(() => ({}));
   Learn.reviewQs = (d && d.questions) || [];
@@ -53,28 +55,40 @@ async function loadLearn() {
   loadLearnMain();
 }
 
-/* 绑定「汉字学习 / 拼音学习」二选一（幂等，每次进入重绑即可） */
+/* 绑定「汉字 / 拼音 / 故事」三选一（幂等，每次进入重绑即可） */
 function bindLearnMode() {
   $$('#learnMode .lm-btn').forEach(b => {
     b.onclick = () => {
       $$('#learnMode .lm-btn').forEach(x => x.classList.toggle('active', x === b));
-      if (b.dataset.m === 'pinyin') { Learn.mode = 'pinyin'; showPinyin(); }
+      const m = b.dataset.m;
+      if (m === 'pinyin') { Learn.mode = 'pinyin'; showPinyin(); }
+      else if (m === 'story') { Learn.mode = 'story'; showStoryPane(); }
       else { Learn.mode = 'hanzi'; showHanzi(); }
-      globalSpeak(b.dataset.m === 'pinyin' ? '拼音学习' : '汉字学习');
+      globalSpeak(m === 'pinyin' ? '拼音学习' : m === 'story' ? '每日故事' : '汉字学习');
     };
   });
 }
-/* 切到拼音学习：隐藏汉字面板，显示拼音面板并渲染 */
+/* 切到拼音学习：隐藏汉字/故事面板，显示拼音面板并渲染 */
 function showPinyin() {
-  const hp = $('#hanziPane'), pb = $('#pinyinBody');
+  const hp = $('#hanziPane'), pb = $('#pinyinBody'), sb = $('#storyBody');
   if (hp) hp.style.display = 'none';
+  if (sb) sb.style.display = 'none';
   if (pb) pb.style.display = '';
   loadPinyin();
 }
-/* 切回汉字学习：隐藏拼音面板，恢复汉字学习流程 */
-function showHanzi() {
-  const hp = $('#hanziPane'), pb = $('#pinyinBody');
+/* 切到故事：隐藏汉字/拼音面板，显示故事面板并渲染 */
+function showStoryPane() {
+  const hp = $('#hanziPane'), pb = $('#pinyinBody'), sb = $('#storyBody');
+  if (hp) hp.style.display = 'none';
   if (pb) pb.style.display = 'none';
+  if (sb) sb.style.display = '';
+  loadStory();
+}
+/* 切回汉字学习：隐藏拼音/故事面板，恢复汉字学习流程 */
+function showHanzi() {
+  const hp = $('#hanziPane'), pb = $('#pinyinBody'), sb = $('#storyBody');
+  if (pb) pb.style.display = 'none';
+  if (sb) sb.style.display = 'none';
   if (hp) hp.style.display = '';
   loadLearn();
 }

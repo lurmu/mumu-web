@@ -102,7 +102,7 @@ function pySetDaily(n) {
   toast('每天 ' + n + ' 个拼音 ✓');
 }
 
-/* 取今天的清单：新的一天则重新抽 N 个（优先没掌握的） */
+/* 取今天的清单：新的一天则重新抽 N 个（优先没掌握的；AI 开启时由 DeepSeek 推荐顺序） */
 function pyTodayList() {
   const prog = pyLoadProgress();
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -114,7 +114,35 @@ function pyTodayList() {
     .slice(0, N).map(x => x.L.p);
   const np = { date: todayStr, list: ranked, done: [], level };
   pySaveProgress(np);
+  // AI 推荐今日拼音（异步增强：成功则重排顺序并保存，不影响当前页渲染）
+  if (App.state.settings && App.state.settings.deepseek_on === '1' && App.state.settings.deepseek_api_key) {
+    aiOrderToday(np);
+  }
   return np;
+}
+
+/* AI 重排今日拼音顺序（相似读音相邻、已掌握的放后面），失败静默 */
+async function aiOrderToday(np) {
+  try {
+    const done = np.done || [];
+    const doneSet = new Set(done);
+    const todo = np.list.filter(p => !doneSet.has(p));
+    if (todo.length < 2) return;
+    const prompt = `今天是小朋友的拼音课，请给这 ${todo.length} 个拼音排一个更合理的学习顺序：发音相近的相邻、从简单到复杂、已会的放后面。拼音列表：${todo.join('、')}\n只输出 JSON：{"order":["拼音1","拼音2",...]}（必须包含且仅包含上述所有拼音，顺序不限，不要额外文字）。`;
+    const tip = await Api.deepseekChat(
+      '你是儿童拼音启蒙课程设计师，严格只输出 JSON。',
+      prompt,
+      App.state.settings
+    );
+    const parsed = JSON.parse(tip);
+    const order = parsed.order || [];
+    const valid = order.filter(p => todo.includes(p));
+    todo.forEach(p => { if (!valid.includes(p)) valid.push(p); });
+    if (valid.length === todo.length) {
+      np.list = [...done, ...valid];
+      pySaveProgress(np);
+    }
+  } catch (e) { /* AI 失败保持原顺序 */ }
 }
 
 let pyProg = null;

@@ -67,7 +67,7 @@ async function examHome() {
 
 async function startExam() {
   $('#examCard').innerHTML = '<div class="card-loading">正在出题…</div>';
-  const d = await apiGet('/api/exam/quiz', { count: Exam.count, grade: Exam.grade });
+  const d = await apiGet('/api/exam/quiz', { count: Exam.count, grade: Exam.grade, weak: 1 });
   Exam.qs = d.questions || [];
   Exam.i = 0; Exam.items = [];
   if (!Exam.qs.length) { $('#examCard').innerHTML = '<div class="card-loading">词库为空，请先在「词库」里导入字表</div>'; return; }
