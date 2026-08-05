@@ -12,6 +12,7 @@ async function refreshHome(applySettings) {
   $('#starCount').textContent = s.stars || 0;
   $('#pointCount').textContent = s.points || 0;
   document.body.dataset.theme = s.theme || 'macaron';
+  document.body.dataset.font = s.font || 'kai';   // 全局字体：楷体 / 宋体 / 圆体（同尺寸只换字体）
   document.body.classList.toggle('eye-care', s.eye_care === '1');
   $('#btnEye').classList.toggle('off', s.eye_care !== '1');
 

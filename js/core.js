@@ -292,11 +292,19 @@ function globalSpeak(text, rate) {
   text = String(text == null ? '' : text).trim();
   if (!text) return;
   const sp = (rate && rate > 0 && rate !== 1) ? rate : undefined;
-  if (window.OnlineTTS && OnlineTTS.enabled) {
+  const pkg = (App.state.settings.voice_pkg) || 'online';
+  // 在线童声（豆包）优先：整句自然、跨文章语速一致
+  if (pkg !== 'system' && pkg !== 'offline' && window.OnlineTTS && OnlineTTS.enabled) {
     OnlineTTS.play(text, sp).then(ok => { if (!ok) fallbackOffline(text, sp); }).catch(() => fallbackOffline(text, sp));
     return;
   }
-  fallbackOffline(text, sp);
+  // 离线包：优先云夏离线音频，未覆盖再退回系统童声兜底（保证有声音）
+  if (pkg === 'offline') {
+    if (AUDIO_MAP && AUDIO_MAP[text]) { playPkg(text); return; }
+    speakSystem(text, sp); return;
+  }
+  // 本机系统童声：完全走系统语音（用户可自行选择设备音色）
+  speakSystem(text, sp);
 }
 /* 离线兜底：云夏儿童音离线包（整词/单字），保证零网络也有纯童声 */
 function fallbackOffline(text, rate) {
@@ -313,6 +321,7 @@ window.globalSpeak = globalSpeak;
 /* ---------- 每日故事：整句音频包（edge-tts 云夏音色，与词库发音一致） ---------- */
 let STORY_SENTENCE_MAP = null;              // 句子 -> 文件名（audio/stories/）
 let STORY_SENTENCE_LOADING = null;
+const STORY_RATE = 0.9;                     // 故事整句统一朗读语速（所有文章一致）
 function loadStorySentences() {
   if (STORY_SENTENCE_MAP) return Promise.resolve(STORY_SENTENCE_MAP);
   if (STORY_SENTENCE_LOADING) return STORY_SENTENCE_LOADING;
@@ -323,22 +332,29 @@ function loadStorySentences() {
   return STORY_SENTENCE_LOADING;
 }
 
-/* 故事整句音频单元：豆包在线（统一童声，0.85 听读语速）优先，云夏整句/整词/单字离线兜底 */
+/* 故事整句音频单元：按当前语音包路由——
+   online：豆包在线整句合成优先（统一童声，整句自然连贯）；
+   offline：仅用云夏离线包（整句/整词/单字）；
+   system：仅用本机系统童声。
+   找不到音频文件时返回 null，由调用方用系统整句朗读兜底，保证任何文章都能整句自然读出。 */
 async function audioForUnit(ch) {
-  if (window.OnlineTTS && OnlineTTS.enabled) {
-    const url = await OnlineTTS.synthURL(ch, 0.85).catch(() => null);
+  const pkg = (App.state && App.state.settings && App.state.settings.voice_pkg) || 'online';
+  if (pkg !== 'offline' && pkg !== 'system' && window.OnlineTTS && OnlineTTS.enabled) {
+    const url = await OnlineTTS.synthURL(ch, STORY_RATE).catch(() => null);
     if (url) { const a = new Audio(); a.src = url; a._objUrl = url; return a; }
   }
-  let rel = null;
-  if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) rel = 'audio/stories/' + STORY_SENTENCE_MAP[ch];
-  else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
-  if (rel) {
-    const a = new Audio();
-    if (_audioBlobs && _audioBlobs.has(rel)) {
-      const u = URL.createObjectURL(_audioBlobs.get(rel)); a.src = u; a._objUrl = u;
-    } else if (AUDIO_MODE === 'raw') { a.src = rel; }
-    else return null;
-    return a;
+  if (pkg !== 'system') {
+    let rel = null;
+    if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) rel = 'audio/stories/' + STORY_SENTENCE_MAP[ch];
+    else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
+    if (rel) {
+      const a = new Audio();
+      if (_audioBlobs && _audioBlobs.has(rel)) {
+        const u = URL.createObjectURL(_audioBlobs.get(rel)); a.src = u; a._objUrl = u;
+      } else if (AUDIO_MODE === 'raw') { a.src = rel; }
+      else return null;
+      return a;
+    }
   }
   return null;
 }
@@ -349,6 +365,8 @@ function makeStoryPlayer(text, onDone) {
   const PUNCT = /[，。！？、；：""''（）…—,.!?;:\n\r]/;
   const SENT_END = /[。！？…\n\r]/;
   const MAX_WORD_LEN = 6;
+  /* 故事统一按「整句」切分（不再拆成单字/单词），保证所有文章都是整句朗读、语速一致。
+     每个单元是一句完整的话，朗读时优先用在线/离线整句音频，找不到再整句退回系统童声，绝不再拆字。 */
   function tokenizeStory(txt) {
     const units = [];
     let cur = '';
@@ -357,25 +375,7 @@ function makeStoryPlayer(text, onDone) {
       if (SENT_END.test(ch)) { units.push(cur); cur = ''; }
     }
     if (cur) units.push(cur);
-    const out = [];
-    for (const sent of units) {
-      if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[sent]) { out.push(sent); continue; }
-      const chars = Array.from(sent);
-      let i = 0;
-      while (i < chars.length) {
-        const ch = chars[i];
-        if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
-        if (PUNCT.test(ch)) { out.push(ch); i++; continue; }
-        let matched = false;
-        const maxLen = Math.min(MAX_WORD_LEN, chars.length - i);
-        for (let L = maxLen; L >= 2; L--) {
-          const w = chars.slice(i, i + L).join('');
-          if (AUDIO_MAP && AUDIO_MAP[w]) { out.push(w); i += L; matched = true; break; }
-        }
-        if (!matched) { out.push(ch); i++; }
-      }
-    }
-    return out;
+    return units;
   }
   const units = tokenizeStory(String(text || ''));
   let cursor = 0;
@@ -387,6 +387,13 @@ function makeStoryPlayer(text, onDone) {
     if (ch === '\n' || ch === '\r') return 680;
     if (/[，、；：]/.test(ch)) return 220;
     if (/[。！？…—]/.test(ch)) return 520;
+    return 200;
+  }
+  /* 句末停顿：按一句话最后一个标点决定，让整句之间有自然间隔（整句朗读语速统一） */
+  function sentenceGap(sent) {
+    const last = Array.from(sent).pop() || '';
+    if (/[。！？…—]/.test(last)) return 520;
+    if (/[，、；：]/.test(last)) return 220;
     return 200;
   }
   function delay(ms) { return new Promise(res => setTimeout(res, ms)); }
@@ -401,26 +408,22 @@ function makeStoryPlayer(text, onDone) {
       if (p && p.catch) p.catch(() => fin('err'));
     });
   }
+  /* 逐整句朗读：每句优先整句音频（在线豆包/离线云夏），找不到则整句退回系统童声，语速统一 STORY_RATE */
   async function run(myToken) {
     phase = 'playing';
-    while (cursor < units.length) {
+    for (const sent of units) {
       if (myToken !== token) return;
       if (phase === 'paused') return;
-      const ch = units[cursor];
-      if (STORY_SENTENCE_MAP && STORY_SENTENCE_MAP[ch]) {
-        const a = await audioForUnit(ch);
-        if (!a) { cursor++; continue; }
-        curAudio = a; await playOne(a);
+      const a = await audioForUnit(sent);
+      if (a) {
+        curAudio = a;
+        await playOne(a);
         if (myToken !== token) return;
-        cursor++; continue;
+      } else {
+        await speakSystem(sent, STORY_RATE);
+        if (myToken !== token) return;
       }
-      if (PUNCT.test(ch)) { cursor++; await delay(punctPause(ch)); continue; }
-      const a = await audioForUnit(ch);
-      if (!a) { cursor++; continue; }
-      curAudio = a; await playOne(a);
-      if (myToken !== token) return;
-      cursor++;
-      await delay(STEP_GAP);
+      await delay(sentenceGap(sent));
     }
     if (myToken === token) { phase = 'done'; curAudio = null; if (onDone) onDone(); }
   }
@@ -429,6 +432,7 @@ function makeStoryPlayer(text, onDone) {
     if (phase !== 'playing') return false;
     phase = 'paused';
     if (curAudio) { try { curAudio.pause(); } catch (e) {} }
+    else if (window.speechSynthesis) { try { speechSynthesis.pause(); } catch (e) {} }
     return true;
   }
   function resume() {
@@ -438,10 +442,18 @@ function makeStoryPlayer(text, onDone) {
       const p = curAudio.play(); if (p && p.catch) p.catch(() => {});
       return true;
     }
-    const t = ++token; run(t); return true;
+    if (window.speechSynthesis) {
+      try { phase = 'playing'; speechSynthesis.resume(); return true; } catch (e) {}
+    }
+    const t = ++token; run(t); return true;   // 极端兜底：直接重跑当前句
   }
   function restart() { stop(); start(); }
-  function stop() { phase = 'stopped'; token++; if (curAudio) { try { curAudio.pause(); } catch (e) {} } curAudio = null; }
+  function stop() {
+    phase = 'stopped'; token++;
+    if (curAudio) { try { curAudio.pause(); } catch (e) {} }
+    if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
+    curAudio = null;
+  }
   return {
     start, pause, resume, restart, stop,
     get isPlaying() { return phase === 'playing'; },
@@ -465,6 +477,24 @@ function speakDecompose(text) {
   };
   if (AUDIO_MAP) { next(); return; }
   loadAudioMap().then(() => { if (AUDIO_MAP[text]) playPkg(text); else next(); });
+}
+
+/* 用本机系统语音（Web Speech API）整段朗读，按当前音色/童声程度/语速设置；用于语音包=系统 或 离线/在线缺失时的兜底。
+   返回 Promise，朗读结束（或出错）后 resolve。 */
+function speakSystem(text, rate) {
+  return new Promise(res => {
+    if (!window.speechSynthesis) { res(); return; }
+    try {
+      const u = new SpeechSynthesisUtterance(text);
+      if (voiceZH) u.voice = voiceZH;
+      u.pitch = voicePitch || 1;
+      u.rate = (rate && rate > 0) ? rate : 1;
+      u.lang = 'zh-CN';
+      u.onend = () => res();
+      u.onerror = () => res();
+      speechSynthesis.speak(u);
+    } catch (e) { res(); }
+  });
 }
 
 /* ---------- 拼音音节朗读（严格按汉语拼音发音，仍只用云夏包） ----------

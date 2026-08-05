@@ -451,3 +451,50 @@ body{ font-family:var(--ui); color:var(--ink); }
 .dash-stat{ background:linear-gradient(135deg,#fff,#fff8ef); border:3px solid var(--line); border-radius:var(--radius-sm); padding:16px 10px; text-align:center; box-shadow:0 7px 0 rgba(150,140,170,.12), var(--shadow); }
 .dash-stat b{ display:block; font-family:var(--kai); font-size:26px; color:var(--ink); font-weight:700; line-height:1.1; }
 .dash-stat span{ font-size:13px; color:var(--ink-soft); font-weight:800; }
+
+/* ===================== 全局字体：楷体 / 宋体 / 圆体 =====================
+   只换字体家族、字号完全不变（同尺寸）；默认楷书。 */
+body[data-font="kai"]{
+  --ui:"KaiTi","STKaiti","华文楷体","Kaiti SC","楷体","BiauKai",serif;
+  --kai:"KaiTi","STKaiti","华文楷体","Kaiti SC","楷体","BiauKai",serif;
+}
+body[data-font="song"]{
+  --ui:"SimSun","Songti SC","宋体","STSong","华文宋体",serif;
+  --kai:"SimSun","Songti SC","宋体","STSong","华文宋体",serif;
+}
+body[data-font="round"]{
+  --ui:"Nunito","ZCOOL KuaiLe","PingFang SC","Microsoft YaHei",sans-serif;
+  --kai:"ZCOOL KuaiLe","KaiTi","STKaiti",serif;
+}
+
+/* ===================== 手机适配 + 顶栏遮挡修复 ===================== */
+/* 顶栏右侧在窄屏不再溢出/被遮挡：品牌固定不缩，右侧可横向滑动，绝不挤压或盖住内容 */
+@media (max-width: 900px){
+  .topbar{ padding:10px 14px; gap:8px; }
+  .brand{ flex:0 0 auto; min-width:0; }
+  .topbar-right{ flex:1 1 auto; justify-content:flex-end; gap:6px; min-width:0; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .topbar-right::-webkit-scrollbar{ display:none; }
+  .role-switch, .chip, .icon-btn{ flex:0 0 auto; }
+  .icon-btn{ width:42px; height:42px; }
+  .role{ font-size:12px; padding:6px 10px; }
+}
+/* 表单在窄屏上下排列，避免横向挤压 */
+@media (max-width: 768px){
+  .form-row{ flex-direction:column; align-items:stretch; }
+  .form-row label{ min-width:0; margin-bottom:4px; }
+  .toolbar{ flex-wrap:wrap; }
+}
+/* 手机：避开固定底栏（留安全区）、关键布局单列、禁止横向滚动 */
+@media (max-width: 600px){
+  body{ overflow-x:hidden; }
+  main{ padding:16px 14px calc(88px + env(safe-area-inset-bottom)); max-width:none; }
+  .tabbar{ padding-bottom:env(safe-area-inset-bottom); }
+  .hero{ flex-direction:column; }
+  .hero-art{ width:100%; max-width:320px; margin:0 auto; }
+  .card{ padding:20px 16px; }
+  .brand-sub{ display:none; }
+  .quick-row{ grid-template-columns:repeat(2,1fr); }
+  .ai-carousel-wrap{ flex:1; min-width:0; }
+  .parent-grid .card{ max-width:none; }
+  .stat-grid{ grid-template-columns:repeat(2,1fr); gap:12px; }
+}

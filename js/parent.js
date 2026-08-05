@@ -40,16 +40,29 @@ async function loadParent() {
         <div class="form-row"><label>语音朗读</label>
           <select class="input" id="pVoice"><option value="1" ${s.voice_on==='1'?'selected':''}>开启</option><option value="0" ${s.voice_on==='0'?'selected':''}>关闭</option></select>
         </div>
-        <div class="form-row" style="align-items:flex-start"><label>朗读音色</label>
-          <div class="voice-pick" id="pVoicePick"><span style="color:var(--ink-soft)">加载中…</span></div>
+        <div class="form-row" style="align-items:flex-start"><label>语音包</label>
+          <div style="flex:1">
+            <select class="input" id="pVpkg">
+              <option value="online" ${(s.voice_pkg||'online')!=='offline'&&(s.voice_pkg||'online')!=='system'?'selected':''}>🌐 在线童声·甜美小源（推荐）</option>
+              <option value="offline" ${s.voice_pkg==='offline'?'selected':''}>📦 离线童声·云夏（无需网络）</option>
+              <option value="system" ${s.voice_pkg==='system'?'selected':''}>📱 本机系统童声</option>
+            </select>
+            <div id="pSysVoices" class="voice-pick" style="margin-top:10px;display:none"></div>
+            <div id="pVoiceTip" style="font-size:15px;color:var(--ink-soft);line-height:1.5;margin-top:8px"></div>
+          </div>
         </div>
         <div class="form-row"><label>童声程度</label>
           <input type="range" class="input" id="pPitch" min="0.8" max="1.35" step="0.05"
             value="${s.voice_pitch||1}" style="padding:0;accent-color:var(--pink)">
           <span id="pPitchV" style="min-width:74px;text-align:right;color:var(--ink-soft)">${(+(s.voice_pitch||1)).toFixed(2)}×</span>
         </div>
-        <div class="form-row"><label></label>
-          <span id="pVoiceTip" style="font-size:15px;color:var(--ink-soft);line-height:1.5"></span>
+        <div class="form-row"><label>正文字体</label>
+          <select class="input" id="pFont">
+            <option value="kai" ${s.font!=='song'&&s.font!=='round'?'selected':''}>楷书 · 楷体</option>
+            <option value="song" ${s.font==='song'?'selected':''}>宋体 · 宋体</option>
+            <option value="round" ${s.font==='round'?'selected':''}>圆体 · 默认卡通字</option>
+          </select>
+          <span style="color:var(--ink-soft);font-size:14px">只换字体，字号不变</span>
         </div>
       </div>
 
@@ -172,44 +185,38 @@ async function loadParent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  /* ---- 朗读音色选择器：3 个智能推荐 + 可展开全部 ---- */
-  let voiceExpanded = false;
-  function fillVoices() {
-    const box = $('#pVoicePick'); if (!box) return;
-    // 只保留「微软·云夏 真·儿童音」（离线音频包），不提供其它系统音色切换
-    App.state.settings.voice_name = MS_VOICE;
-    box.innerHTML = `
-      <div class="vp-item vp-ms cur" data-v="${MS_VOICE}">
-        <div class="vp-emo">🧒</div>
-        <div class="vp-name" title="微软·云夏 真·儿童音">微软·云夏 真·儿童音</div>
-        <div class="vp-sub">离线随包 · 真童声</div>
-        <button class="vp-try" data-try="${MS_VOICE}" title="试听">🔊</button>
-      </div>
-      <div style="margin-top:10px;color:var(--ink-soft);font-size:15px">只有这一种超可爱的儿童音哦～包里没覆盖的词会智能用同款童声兜底，无需任何系统语音，iPhone 离线也能用 🎧</div>`;
-    $('#pVoiceTip').innerHTML = '✅ 已内置 <b>微软·云夏</b> 真·儿童音（离线音频包），是木木识字唯一发音，iPhone 离线也能用。';
-    bindPick();
+  /* ---- 语音包选择：在线童声 / 离线云夏 / 本机系统童声（系统档可挑设备音色并试听） ---- */
+  function renderVoicePkg() {
+    const sel = $('#pVpkg'); if (!sel) return;
+    const sysBox = $('#pSysVoices');
+    const tip = $('#pVoiceTip');
+    const pkg = sel.value;
+    App.state.settings.voice_pkg = pkg;
+    if (pkg === 'system') {
+      if (sysBox) {
+        sysBox.style.display = '';
+        const vs = allVoicesRanked();
+        if (!vs.length) {
+          sysBox.innerHTML = '<div style="color:var(--ink-soft);font-size:15px">本设备暂无可用的中文语音；iPhone 可在「设置 → 辅助功能 → 语音」中开启「中文（普通话）」。</div>';
+        } else {
+          const cur = App.state.settings.voice_name || (vs[0].v.name);
+          sysBox.innerHTML = `<select class="input" id="pSysVoice">${vs.map(r => `<option value="${esc(r.v.name)}"${r.v.name === cur ? ' selected' : ''}>${esc(r.r.tag)} · ${esc(r.v.name)}</option>`).join('')}</select><button class="btn btn-mini" id="pSysTry" style="margin-top:8px">🔊 试听选中音色</button>`;
+          const sv = $('#pSysVoice');
+          sv.onchange = () => { App.state.settings.voice_name = sv.value; pickVoice(); };
+          $('#pSysTry').onclick = () => { App.state.settings.voice_name = sv.value; pickVoice(); speak('小朋友你好，今天我们来学新字啦'); };
+        }
+      }
+    } else if (sysBox) sysBox.style.display = 'none';
+
+    if (tip) {
+      if (pkg === 'online') tip.innerHTML = '🌐 在线童声·甜美小源：整句自然朗读、语速统一，最推荐；断网时自动退回云夏离线音。';
+      else if (pkg === 'offline') tip.innerHTML = '📦 离线童声·云夏：完全本地音频包，最适合 iPhone 无网场景；个别未收录的词会退回系统童声。';
+      else tip.innerHTML = '📱 本机系统童声：使用你设备自带的中文语音（可在上方选择具体音色）。';
+    }
   }
-  function bindPick() {
-    $$('#pVoicePick .vp-item').forEach(it => it.onclick = (e) => {
-      if (e.target.closest('.vp-try')) return;
-      $$('#pVoicePick .vp-item').forEach(x => x.classList.remove('cur'));
-      it.classList.add('cur');
-      App.state.settings.voice_name = it.dataset.v;
-      pickVoice();
-      speak('你好呀，我是你的识字小伙伴');
-    });
-    $$('#pVoicePick .vp-try').forEach(b => b.onclick = (e) => {
-      e.stopPropagation();
-      const keep = App.state.settings.voice_name;
-      App.state.settings.voice_name = b.dataset.try;
-      pickVoice();
-      speak('小朋友你好，今天我们来学新字啦');
-      App.state.settings.voice_name = keep;
-      setTimeout(pickVoice, 2500);
-    });
-  }
-  fillVoices();
-  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { pickVoice(); fillVoices(); };
+  $('#pVpkg').onchange = renderVoicePkg;
+  renderVoicePkg();
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { pickVoice(); renderVoicePkg(); };
 
   renderCloud();
 
@@ -219,6 +226,7 @@ async function loadParent() {
     App.state.settings.voice_pitch = v;
   };
   $('#pPitch').onchange = () => speak('小朋友，我们一起学写字');
+  $('#pFont').onchange = () => { document.body.dataset.font = $('#pFont').value; };
 
   async function saveSettings() {
     await apiPost('/api/settings/save', {
@@ -226,8 +234,10 @@ async function loadParent() {
       daily_goal: $('#pGoal').value,
       daily_minutes: $('#pMin').value,
       voice_on: $('#pVoice').value,
-      voice_name: ($('#pVoicePick .vp-item.cur') || {}).dataset?.v || '',
+      voice_name: ($('#pSysVoice') ? $('#pSysVoice').value : (App.state.settings.voice_name || '')),
+      voice_pkg: ($('#pVpkg') ? $('#pVpkg').value : 'online'),
       voice_pitch: $('#pPitch').value,
+      font: ($('#pFont') ? $('#pFont').value : 'kai'),
       deepseek_on: $('#pDeepOn').value,
       deepseek_api_key: ($('#pDeepKey').value || '').trim(),
       deepseek_model: ($('#pDeepModel').value || 'deepseek-chat').trim(),

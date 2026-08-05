@@ -74,7 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_rs_next ON review_state(next_review);
     child_name: '小朋友', grade: '1', daily_goal: '8', daily_minutes: '15',
     eye_care: '0', voice_on: '1', points: '0', stars: '0',
     theme: 'macaron', unlocked_themes: 'macaron',
-    voice_name: '', voice_pitch: '1'
+    voice_name: '', voice_pitch: '1', voice_pkg: 'online', font: 'kai'
   };
 
   function loadSqlJs() {
