@@ -485,13 +485,22 @@ function makeStoryPlayer(text, onDone) {
       }
     });
   }
-  /* 逐整句朗读：每句优先整句音频（在线豆包/离线云夏），找不到则整句退回系统童声，语速统一 STORY_RATE */
+  /* 逐整句朗读：每句优先整句音频（在线豆包/离线云夏），找不到则整句退回系统童声，语速统一 STORY_RATE。
+     流水线：播放当前句时预合成下一句，消除句号后等合成的 1-2s 空白 */
   async function run(myToken) {
     phase = 'playing';
-    for (const sent of units) {
+    let prefetch = null;                       // 预合成的下一句 Audio
+    for (let i = 0; i < units.length; i++) {
       if (myToken !== token) return;
       if (phase === 'paused') return;
-      const a = await audioForUnit(sent);
+      const sent = units[i];
+      const a = prefetch || (await audioForUnit(sent).catch(() => null));
+      prefetch = null;
+      /* 提前合成下一句（不阻塞当前播放；token 变化或暂停后丢弃） */
+      if (i + 1 < units.length && myToken === token && phase === 'playing') {
+        const nxt = units[i + 1];
+        audioForUnit(nxt).then(n => { if (myToken === token && n) prefetch = n; }).catch(() => {});
+      }
       if (a) {
         curAudio = a;
         await playOne(a);
