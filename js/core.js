@@ -359,7 +359,7 @@ async function audioForUnit(ch) {
   const pkg = (App.state && App.state.settings && App.state.settings.voice_pkg) || 'online';
   if (pkg !== 'offline' && pkg !== 'system' && window.OnlineTTS && OnlineTTS.enabled) {
     const url = await OnlineTTS.synthURL(ch, STORY_RATE).catch(() => null);
-    if (url) { const a = new Audio(); a.src = url; a._objUrl = url; return a; }
+    if (url) { const a = new Audio(); a.src = url; a._objUrl = url; a._aSrc = 'online'; return a; }
   }
   if (pkg !== 'system') {
     let rel = null;
@@ -367,6 +367,7 @@ async function audioForUnit(ch) {
     else if (AUDIO_MAP && AUDIO_MAP[ch]) rel = 'audio/' + AUDIO_MAP[ch];
     if (rel) {
       const a = new Audio();
+      a._aSrc = 'offline';
       if (_audioBlobs && _audioBlobs.has(rel)) {
         const u = URL.createObjectURL(_audioBlobs.get(rel)); a.src = u; a._objUrl = u;
       } else if (AUDIO_MODE === 'raw') { a.src = rel; }
@@ -401,11 +402,20 @@ function makeStoryPlayer(text, onDone) {
   let curAudio = null;
   let token = 0;
   const STEP_GAP = 90;
-  /* 句末停顿：按一句话最后一个标点决定，让整句之间有自然间隔（整句朗读语速统一）。
-     句号后的停顿从 520ms 调短到 320ms，逗号/默认同步缩短，整体更连贯、不再拖沓 */
-  function sentenceGap(sent) {
+  /* 句末停顿：按音频来源动态调节，避免「音频自带尾音 + 播放端停顿」双重叠加。
+     在线豆包音频自带 0.5~1s 句末尾音 → 播放端几乎不再补；
+     离线整句包已裁尾音（保留约 0.3s）→ 播放端小补一下；
+     系统整句朗读（无尾音控制）→ 保持自然停顿。 */
+  function sentenceGap(sent, a) {
     const last = Array.from(sent).pop() || '';
-    if (/[。！？…—]/.test(last)) return 320;
+    const isOnline = a && a._aSrc === 'online';
+    const isOffline = a && a._aSrc === 'offline';
+    if (isOnline) return 80;                          // 豆包自带尾音，只留极短衔接
+    if (isOffline) {
+      if (/[。！？…—]/.test(last)) return 140;         // 离线包尾音 0.3s + 0.14s ≈ 0.44s，自然
+      return 60;
+    }
+    if (/[。！？…—]/.test(last)) return 320;           // 系统朗读：无尾音控制，保留停顿
     if (/[，、；：]/.test(last)) return 160;
     return 140;
   }
@@ -436,7 +446,7 @@ function makeStoryPlayer(text, onDone) {
         await speakSystem(sent, STORY_RATE);
         if (myToken !== token) return;
       }
-      await delay(sentenceGap(sent));
+      await delay(sentenceGap(sent, a));
     }
     if (myToken === token) { phase = 'done'; curAudio = null; if (onDone) onDone(); }
   }

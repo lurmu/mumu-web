@@ -2,7 +2,7 @@
 # ============================================================================
 # 木木识字 · 一键部署脚本
 # 用法: ./deploy.sh "提交说明" [--no-verify]
-#   - 自动 bump 版本号 (20260805i → j → k ...)
+#   - 自动 bump 版本号 (20260806a → b → c ...)
 #   - git add + commit + push
 #   - wrangler deploy 上线
 #   - 验证线上版本号
@@ -22,7 +22,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 # ---------- 2. bump 版本号 ----------
-CUR=$(grep -oE '20260805[a-z]' index.html | sort -u | head -1)
+CUR=$(grep -oE '20260806[a-z]' index.html | sort -u | head -1)
 CURLET=$(echo "$CUR" | grep -oE '[a-z]$')
 NEXTLET=$(python3 -c "
 c = '$CURLET'
@@ -53,7 +53,7 @@ npx --yes wrangler@latest deploy 2>&1 | grep -E "Current Version ID|Deployed mum
 # ---------- 5. 验证线上 ----------
 echo "🔍 验证线上版本..."
 sleep 12
-VER=$(curl -s --max-time 20 "https://lurmu.cn/?_=$(date +%s)" | grep -oE '20260805[a-z]' | sort -u | head -1 || echo "?")
+VER=$(curl -s --max-time 20 "https://lurmu.cn/?_=$(date +%s)" | grep -oE '20260806[a-z]' | sort -u | head -1 || echo "?")
 if [ "$VER" = "$NEXT" ]; then
   echo "✅ 线上已更新到 $VER"
 else
