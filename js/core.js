@@ -359,7 +359,12 @@ async function audioForUnit(ch) {
   const pkg = (App.state && App.state.settings && App.state.settings.voice_pkg) || 'online';
   if (pkg !== 'offline' && pkg !== 'system' && window.OnlineTTS && OnlineTTS.enabled) {
     const url = await OnlineTTS.synthURL(ch, STORY_RATE).catch(() => null);
-    if (url) { const a = new Audio(); a.src = url; a._objUrl = url; a._aSrc = 'online'; return a; }
+    if (url) {
+      const a = new Audio(); a.src = url; a._objUrl = url; a._aSrc = 'online';
+      /* 在线豆包音频自带 0.3~0.6s 句末静音 → 解码检测有效语音时长，播放到该点即切下一句 */
+      trimOnlineTail(a, ch);
+      return a;
+    }
   }
   if (pkg !== 'system') {
     let rel = null;
@@ -376,6 +381,37 @@ async function audioForUnit(ch) {
     }
   }
   return null;
+}
+
+/* ---------- 在线音频尾部静音裁剪 ----------
+   豆包 TTS 每句结尾都带 0.3~0.6s 静音，播放端等自然 ended 会造成"句号后停顿很久"。
+   这里用 Web Audio 解码拿到最后一个有效声音样本的位置，把音频播放截到该处，
+   句末空白直接跳过，句间衔接就干净利落。失败时静默回退自然播放。 */
+const _tailCache = new Map();   // text -> 有效时长 ms
+function trimOnlineTail(a, text) {
+  if (_tailCache.has(text)) { a._effMs = _tailCache.get(text); return; }
+  if (!window.OnlineTTS || !OnlineTTS.synthBlob) return;
+  OnlineTTS.synthBlob(text, STORY_RATE).then(async (blob) => {
+    if (!blob) return;
+    try {
+      const buf = await blob.arrayBuffer();
+      const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx(1, 1, 44100);
+      const ab = await ctx.decodeAudioData(buf);
+      const data = ab.getChannelData(0);
+      const sr = ab.sampleRate;
+      const TH = 0.012;                                  // 静音阈值（约 -38dBFS）
+      let i = data.length - 1;
+      while (i > 0 && Math.abs(data[i]) < TH) i--;        // 从尾往前找最后一个有声样本
+      const effSec = (i + 1) / sr;
+      if (effSec > 0.1 && effSec < ab.duration - 0.05) {  // 确实存在可裁剪的尾部静音
+        a._effMs = effSec * 1000;
+        _tailCache.set(text, a._effMs);
+      }
+      ctx.close && ctx.close().catch(() => {});
+    } catch (e) { /* 解码失败 → 自然播放 */ }
+  }).catch(() => {});
 }
 
 /* 每日故事整句播放器：豆包在线（统一童声）优先，云夏整句/整词/单字离线兜底。
@@ -429,6 +465,20 @@ function makeStoryPlayer(text, onDone) {
       curAudio = a;
       const p = a.play();
       if (p && p.catch) p.catch(() => fin('err'));
+      /* 在线豆包音频：尾部静音已检测到 → 播放到有效语音末尾即结束，跳过句末空白 */
+      if (a._aSrc === 'online' && a._effMs && a._effMs > 0) {
+        const t0 = Date.now();
+        const check = setInterval(() => {
+          if (settled) { clearInterval(check); return; }
+          const el = Date.now() - t0;
+          const pos = a.currentTime * 1000;
+          if ((pos > 0 && pos >= a._effMs) || el >= a._effMs + 300) {
+            clearInterval(check);
+            try { a.pause(); a.currentTime = 0; } catch (e) {}
+            fin('end');
+          }
+        }, 50);
+      }
     });
   }
   /* 逐整句朗读：每句优先整句音频（在线豆包/离线云夏），找不到则整句退回系统童声，语速统一 STORY_RATE */

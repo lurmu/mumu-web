@@ -85,6 +85,10 @@
       if (blob) return URL.createObjectURL(blob);
       return null;
     },
+    /* 仅合成，直接返回 Blob（供调用方解码分析尾部静音等）。失败返回 null。 */
+    async synthBlob(text, speed) {
+      return await _getBlobDoubao(text, speed);
+    },
     setEnabled(b) { _enabled = !!b; },
     get enabled() { return _enabled; },
     /* 立即停止当前正在播放的在线音频（用于切菜单 / 点下一个时打断上一句） */
