@@ -465,18 +465,22 @@ function makeStoryPlayer(text, onDone) {
       curAudio = a;
       const p = a.play();
       if (p && p.catch) p.catch(() => fin('err'));
-      /* 在线豆包音频：尾部静音已检测到 → 播放到有效语音末尾即结束，跳过句末空白 */
-      if (a._aSrc === 'online' && a._effMs && a._effMs > 0) {
-        const t0 = Date.now();
+      /* 在线豆包音频：等 _effMs 就绪后，按播放进度(currentTime)切句跳过句末静音。
+         只以播放位置为准，绝不用墙钟兜底（避免加载延迟误切句尾）；_effMs 中途设置也生效。 */
+      if (a._aSrc === 'online') {
+        let guard = 0;
         const check = setInterval(() => {
           if (settled) { clearInterval(check); return; }
-          const el = Date.now() - t0;
+          const eff = a._effMs;
           const pos = a.currentTime * 1000;
-          if ((pos > 0 && pos >= a._effMs) || el >= a._effMs + 300) {
+          if (eff && eff > 0 && pos > 0 && pos >= eff) {
             clearInterval(check);
             try { a.pause(); a.currentTime = 0; } catch (e) {}
             fin('end');
+            return;
           }
+          /* 兜底防卡死：距播放开始超过音频总长+3s 仍未结束(异常) → 放行下一句 */
+          if (++guard > ((a.duration || 10) + 3) * 20) { clearInterval(check); fin('end'); }
         }, 50);
       }
     });
